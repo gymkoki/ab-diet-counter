@@ -115,3 +115,22 @@ def test_notice_40_gently_asks_for_more_photos():
     assert "いつもより多めにアップ" in text and "栄養の状況をより正確に" in text
     assert "1枚にまとめて" in text, "No.36（1回の食事は1枚に）と食い違って読めてしまう"
     assert 'id="notice-photo-text"' in body, "前回のお知らせ（No.39）の数字が消えている"
+
+
+def test_notice_41_shows_points_left_to_sticker():
+    """お知らせ No.41（オーナー指示 2026-12-01）：「100ポイントでシールゲットまで、あとどれくらいまでをイラスト化して
+    お知らせに出して。キーラン君のステッカーが100ポイントでもらえますという旨」。"""
+    html = _html()
+    m = re.search(r"最新アップデート No\.(\d+)", html)
+    assert m and int(m.group(1)) >= 41
+    if int(m.group(1)) != 41:
+        return   # 次のお知らせに入れ替わったら、この検査は役目を終える
+    body = html[m.start(): html.index("（奥松）", m.start())]
+    assert "100ポイントたまると、キーラン君のステッカーをプレゼント" in body
+    assert 'id="notice-sticker-card"' in body and 'id="notice-sticker-grid"' in body
+    assert "chara-kieran" in body, "キーラン君のイラスト"
+    assert "ジムのスタッフにお声かけください" in body
+    assert "fillNoticeStickerCard();" in html
+    fn = html[html.index("function _drawNoticeStickerCard"):html.index("async function fillNoticePhotoStats")]
+    assert "g - p" in fn and "100ポイント達成" in fn, "あと何ポイントか／達成したときの表示"
+    assert "/api/meal-points" in fn and "mergeMealPoints" in fn, "サーバーの最新のポイントで描き直す"

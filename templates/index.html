@@ -1444,32 +1444,34 @@
   <div class="modal-card has-scroll" style="background:white;border-radius:20px;padding:28px 24px;width:100%;max-width:340px;box-shadow:0 24px 48px rgba(0,0,0,0.18)">
    <div class="modal-scroll">
     <div style="font-size:15px;font-weight:700;color:#FF6B35;letter-spacing:0.14em;margin-bottom:8px">UPDATE</div>
-    <div style="font-size:18px;font-weight:800;margin-bottom:16px">📢 最新アップデート No.40</div>
+    <div style="font-size:18px;font-weight:800;margin-bottom:16px">📢 最新アップデート No.41</div>
     <div style="font-size:17px;line-height:1.9;color:#44403B;margin-bottom:22px">
       <div style="background:#FFF3EB;border:1px solid #FFD9C2;border-radius:12px;padding:12px 14px;margin-bottom:14px">
-        <b style="color:#B4460F">💌 体重が思うように減らないときは、写真を少し多めに</b>
+        <b style="color:#B4460F">🎁 こまめ記録ポイントが100ポイントたまると、キーラン君のステッカーをプレゼント！</b>
       </div>
-      <div style="display:flex;gap:10px">
-        <span style="font-size:20px;flex-shrink:0">🌱</span>
-        <span>「がんばっているのに、なかなか体重が減らない…」そんなときもありますよね。どうか一人で抱え込まず、焦らずにいきましょう。</span>
+      <!-- 100ポイントまでのイラスト（オーナー指示 2026-12-01）：1マス＝1ポイントのスタンプカード。数字は fillNoticeStickerCard() が端末とサーバーのポイントから入れる -->
+      <div id="notice-sticker-card" style="background:#FFFBF7;border:1.5px solid #FFE1CC;border-radius:16px;padding:14px 12px;text-align:center">
+        <div style="display:inline-block;padding:5px;background:#fff;border-radius:50%;box-shadow:0 4px 10px rgba(180,70,15,0.25);transform:rotate(-8deg)">
+          <img src="/static/chara-kieran.webp?v=1" alt="キーラン君ステッカー" style="width:76px;height:76px;object-fit:cover;border-radius:50%;display:block" draggable="false">
+        </div>
+        <div style="font-size:13px;font-weight:800;color:#B4460F;margin-top:4px">キーラン君ステッカー</div>
+        <div id="notice-sticker-status" style="font-size:18px;font-weight:800;margin:8px 0 10px;line-height:1.5">あと <span style="color:#FF6B35">—</span> ポイント</div>
+        <div id="notice-sticker-grid" style="display:grid;grid-template-columns:repeat(10,1fr);gap:4px;max-width:200px;margin:0 auto"></div>
+        <div style="display:flex;justify-content:space-between;max-width:240px;margin:6px auto 0;font-size:12px;color:#85807A">
+          <span><span style="color:#FF6B35">●</span>＝1ポイント（1段で10）</span><span style="color:#7C5CE0">◯ 10pt：特別メッセージ</span>
+        </div>
       </div>
       <div style="display:flex;gap:10px;margin-top:14px">
-        <span style="font-size:20px;flex-shrink:0">📸</span>
-        <span>そんなときこそ、食事の写真を<b>いつもより多めにアップ</b>してみてください。食べたものの全体が見えるほど、<b>栄養の状況をより正確に</b>知ることができます。</span>
+        <span style="font-size:20px;flex-shrink:0">⏰</span>
+        <span><b>朝・昼・夜</b>の3回とも、その時間帯のうちに記録すると<b>1日1ポイント</b>です。</span>
       </div>
       <div style="display:flex;gap:10px;margin-top:14px">
-        <span style="font-size:20px;flex-shrink:0">🍪</span>
-        <span>間食や飲み物、ちょっとつまんだものも、気軽に残してみてください。思いがけないところに、減量のヒントが見つかることがあります。</span>
+        <span style="font-size:20px;flex-shrink:0">🙋</span>
+        <span>100ポイントたまったら、<b>ジムのスタッフにお声かけください</b>。</span>
       </div>
-      <div style="display:flex;gap:10px;margin-top:14px">
-        <span style="font-size:20px;flex-shrink:0">🤝</span>
-        <span>記録が増えるほど、私たちも一人ひとりに合ったサポートがしやすくなります。一緒に、無理なく続けていきましょうね。</span>
-      </div>
-      <div style="font-size:15px;color:#6B625B;margin-top:12px">※1回の食事は、これまでどおり<b>1枚にまとめて</b>撮っていただければ大丈夫です。</div>
       <div style="border-top:1px dashed #E7DED6;margin-top:18px;padding-top:14px;font-size:15px;color:#6B625B">
-        <b>📝 前回のお知らせ（No.39）</b><br>
-        <!-- 数字は本番の実データからサーバーが集計した値を差し込む（/api/notice-stats・fillNoticePhotoStats） -->
-        <span id="notice-photo-text">集計結果を読み込んでいます…</span>
+        <b>📝 前回のお知らせ（No.40）</b><br>
+        体重が思うように減らないときは、間食や飲み物も含めて、食事の写真を<b>いつもより多めに</b>アップしてみてください。
         <div style="margin-top:10px"><b>📝 お願い（No.34）</b><br>
         お名前を<b>ニックネーム</b>か<b>苗字</b>に変えていただけると、アプリの改善にとても助かります。まだの方は下のボタンから変更できます。</div>
       </div>
@@ -7541,7 +7543,7 @@ function skipSurvey() {
 // ═══════════════════════════════════════════
 //  アップデートお知らせ（各端末1回のみ）
 // ═══════════════════════════════════════════
-const NOTICE_KEY = 'ab-diet-notice-v42';
+const NOTICE_KEY = 'ab-diet-notice-v43';
 function closeUpdateNotice() {
   localStorage.setItem(NOTICE_KEY, '1');
   document.getElementById('update-notice-overlay').style.display = 'none';
@@ -7552,6 +7554,37 @@ function closeUpdateNotice() {
 // 数字は本番の実データからサーバーが集計し、最初の集計値で固定している（/api/notice-stats）。
 // 読めなかったときや人数が少ないときは、数字を出さずにその旨だけ伝える（お知らせ自体は出す）。
 function _fmtPhotos(v) { return (Math.round(Number(v) * 10) / 10).toFixed(1); }
+// お知らせ No.41（オーナー指示 2026-12-01）：100ポイントまでのスタンプカード。1マス＝1ポイント。
+// まず端末に残っているポイントで描き、サーバーの最新の値が届いたら描き直す（オフラインでも表示が崩れない）。
+function _drawNoticeStickerCard(points, goal) {
+  const grid = document.getElementById('notice-sticker-grid');
+  const status = document.getElementById('notice-sticker-status');
+  if (!grid || !status) return;
+  const p = Math.max(0, Math.floor(Number(points) || 0));
+  const g = Math.max(1, Math.floor(Number(goal) || 100));
+  let cells = '';
+  for (let k = 1; k <= g; k++) {
+    const on = k <= p;
+    const next = k === p + 1;
+    const special = k === 10;   // 10ポイント：リオールジムからの特別メッセージ
+    cells += `<span style="aspect-ratio:1;border-radius:50%;${on ? 'background:#FF6B35' : `background:#fff;border:1.5px ${next ? 'solid #FF6B35' : 'dashed #E5D5C8'}`};${special && !on ? 'border-color:#7C5CE0' : ''}"></span>`;
+  }
+  grid.innerHTML = cells;
+  status.innerHTML = p >= g
+    ? '🎉 <span style="color:#FF6B35">100ポイント達成！</span><br><span style="font-size:15px">ジムのスタッフにお声かけください</span>'
+    : `<span style="font-size:15px;color:#6B625B">いま ${p} ポイント</span><br>あと <span style="color:#FF6B35;font-size:26px">${g - p}</span> ポイント`;
+}
+async function fillNoticeStickerCard() {
+  try {
+    const mp = getMealPoints();
+    _drawNoticeStickerCard(mp.points || 0, mp.sticker_goal || 100);
+    const r = await fetch(`/api/meal-points?user_id=${encodeURIComponent(USER_ID)}`);
+    if (!r.ok) return;
+    const m = mergeMealPoints(await r.json());
+    _drawNoticeStickerCard(m.points || 0, m.sticker_goal || 100);
+  } catch (e) {}
+}
+
 async function fillNoticePhotoStats() {
   const el = document.getElementById('notice-photo-text');
   if (!el) return;
@@ -7709,6 +7742,7 @@ function _step(fn, label) {
     const ov = document.getElementById('update-notice-overlay');
     if (ov) ov.style.display = 'flex';
     fillNoticePhotoStats();       // お知らせNo.39（いまは「前回のお知らせ」欄）の数字を差し込む
+    fillNoticeStickerCard();      // お知らせNo.41：100ポイント（キーラン君ステッカー）まであと何ポイントか
   }
   // ※コツはアプリ起動時には出さない（オーナー指示 2026-08）。
   //   写真の栄養解析が終わったタイミングで analyzeItem から呼び出す。
