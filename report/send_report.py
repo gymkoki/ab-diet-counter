@@ -716,7 +716,8 @@ def _day_header(day: dict, target) -> str:
     🏃運動の内容 を色つきの札で並べる。
       B   ：目標以内＝緑／超えた＝赤（目標が分からなければ灰色）
       記録：3回以上＝緑／2回＝黄／1回以下＝赤
-      運動：した日＝青（内容が分からない古い記録は「内容未登録」）／しなかった日＝灰色"""
+      運動：した日＝青（内容が分からない古い記録は「内容未登録」）／しなかった日＝灰色
+      🥗  ：その日のタンパク質・野菜の合計（オーナー指示 2026-12-05。色で良し悪しは付けない）"""
     try:
         d = datetime.date.fromisoformat(str(day.get("date"))[:10])
         date_lbl = f"{d.month}/{d.day}（{WEEKDAYS_JA[d.weekday()]}）"
@@ -741,6 +742,15 @@ def _day_header(day: dict, target) -> str:
     else:
         rec_chip = _chip(f"📝 記録 {n}回", "#FEE2E2", "#B91C1C")
 
+    # タンパク質・野菜（オーナー指示 2026-12-05：「ここにタンパク質と野菜の摂取量も出して」）。古いサーバーで無ければ出さない
+    p, v = day.get("protein_g"), day.get("veg_g")
+    pv_chip = ""
+    if isinstance(p, (int, float)) or isinstance(v, (int, float)):
+        pv = "・".join(x for x in (
+            f"タンパク質 {p:g}g" if isinstance(p, (int, float)) else "",
+            f"野菜 {v:g}g" if isinstance(v, (int, float)) else "") if x)
+        pv_chip = _chip(f"🥗 {pv}", "#FFFFFF", "#374151")
+
     items = day.get("exercises")
     if ex_b > 0 or items:
         what = "・".join(_esc(x) for x in items) if items else "内容未登録"
@@ -751,7 +761,7 @@ def _day_header(day: dict, target) -> str:
     return (f'<div style="margin:12px 0 6px;padding:6px 10px;background:#F3F4F6;border-radius:8px;'
             f'font-size:12px;line-height:1.9">'
             f'<b style="font-size:14px;color:#111827;margin-right:8px">{date_lbl}</b>'
-            f'{b_chip}{rec_chip}{ex_chip}</div>')
+            f'{b_chip}{rec_chip}{pv_chip}{ex_chip}</div>')
 
 
 def _total_change_chip(member: dict) -> str:

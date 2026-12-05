@@ -245,3 +245,31 @@ console.log(JSON.stringify([
     assert out[0] == [{"type": "ウォーキング", "min": 30, "bc": 0.5}]
     assert out[1] is None
     assert out[2] == []
+
+
+# ── タンパク質・野菜（オーナー指示 2026-12-05：「ここにタンパク質と野菜の摂取量も出して」） ──
+def test_member_report_days_carry_protein_and_veg(db):
+    payload = {"food": {"items": [
+        {"result": {"foods": [{"name": "鶏むね", "b_count": 0}], "total_b_count": 0,
+                    "total_protein_g": 22.4, "total_veg_g": 0}},
+        {"result": {"foods": [{"name": "サラダ", "b_count": 0}], "total_b_count": 0,
+                    "total_protein_g": 3, "total_veg_g": 120.6}}]}}
+    conn = m._get_conn()
+    cur = conn.cursor()
+    cur.execute(f"INSERT INTO daily_meals (user_id,date,payload,created_at) VALUES ({m.PH},{m.PH},{m.PH},'x')",
+                ("d4", _day(1), json.dumps(payload)))
+    conn.commit()
+    conn.close()
+    d = _days("d4")[0]
+    assert d["protein_g"] == 25 and d["veg_g"] == 121, "その日の合計（_summarize_day_meals と同じ数え方）"
+
+
+def test_day_header_shows_protein_and_veg():
+    sr = _sr()
+    h = sr._day_header({"date": "2026-11-28", "food_b": 3.5, "ex_b": 0, "net_b": 3.5, "meal_count": 3,
+                        "protein_g": 63, "veg_g": 140, "exercises": None}, 6)
+    assert "🥗 タンパク質 63g・野菜 140g" in h
+    assert h.index("📝 記録 3回") < h.index("🥗 タンパク質") < h.index("🏃 運動なし"), "記録と運動のあいだに並べる"
+    old = sr._day_header({"date": "2026-11-28", "food_b": 3.5, "ex_b": 0, "net_b": 3.5, "meal_count": 3,
+                          "exercises": None}, 6)
+    assert "🥗" not in old, "古いサーバー（数字が無い）では出さない"

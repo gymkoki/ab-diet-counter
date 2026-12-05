@@ -4601,6 +4601,7 @@ def _member_report_days(cur, uid, since_date):
       net_b      …差し引き（アプリの「今日のB合計」と同じ考え方）
       meal_count …食事記録の回数（写真・文章・コピーご飯。_summarize_day_meals の件数）
       exercises  …運動の内容（["ウォーキング 30分", ...]。内容の分からない日は None）
+      protein_g / veg_g …その日のタンパク質・野菜の合計（g。_summarize_day_meals と同じ数え方）
     明細（daily_meals）が残っている日だけ（5日ぶん）。読めなければ空のリスト（レポートは止めない）。"""
     try:
         cur.execute(f"SELECT date, payload FROM daily_meals WHERE user_id={PH} AND date>={PH}",
@@ -4648,6 +4649,9 @@ def _member_report_days(cur, uid, since_date):
             "ex_b": round(ex_b, 2),
             "net_b": round(max(0.0, food_b - ex_b), 2),
             "meal_count": summary.get("meal_count") or 0,
+            # その日のタンパク質・野菜の合計（オーナー指示 2026-12-05：日付の見出しにも出す）
+            "protein_g": round(float(summary.get("protein_g") or 0)),
+            "veg_g": round(float(summary.get("veg_g") or 0)),
             "exercises": items,
         })
     days.sort(key=lambda x: x["date"], reverse=True)
