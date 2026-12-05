@@ -217,6 +217,8 @@
   目標以内＝緑／超え＝赤）・📝記録の回数（3回以上＝緑／2回＝黄／1回以下＝赤）・🏃運動の内容（無い日は「運動なし」）。
   日ごとの要約はサーバーの `_member_report_days()` → `days`（B と回数は `_summarize_day_meals` と同じ数え方）、
   見出しは `_day_header()`。写真の無い日も見出しは出す。`days` を返さない古いサーバーでは従来の表示に戻る。
+  **日付の見出しに「🥗 タンパク質◯g・野菜◯g」の札も出す（オーナー指示 2026-12-05：「ここにタンパク質と野菜の摂取量も出して」）**。
+  `days` の `protein_g`／`veg_g`（その日の合計・`_summarize_day_meals` と同じ数え方）。色で良し悪しは付けない。記録と運動の札のあいだ。
 - 運動の内容は、アプリが `/api/daily-exercise` に `items`（種類・分・歩数・階）を一緒に送り、`daily_exercise.detail`
   （JSON。`init_db` の ALTER TABLE で追加）に残す。`items` が無い送信（古いアプリ・他の端末で記録した日）は
   既存の内容を消さない（COALESCE）。導入前の運動は「内容未登録」と出る。`tests/test_report_daily_blocks.py` が回帰を検知する。
