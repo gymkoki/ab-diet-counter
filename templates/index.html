@@ -747,6 +747,8 @@
     @keyframes mptFlash { 0%{transform:scale(1)} 30%{transform:scale(1.03); box-shadow:0 0 0 6px rgba(124,92,224,.25)} 100%{transform:scale(1)} }
     #special-msg-overlay { display:none; position:fixed; inset:0; z-index:520; background:rgba(23,19,16,0.6); align-items:center; justify-content:center; padding:20px; }
     #special-msg-overlay.show { display:flex; }
+    #remove-confirm-overlay { display:none; position:fixed; inset:0; z-index:610; background:rgba(23,19,16,0.55); align-items:center; justify-content:center; padding:24px; }
+    #remove-confirm-overlay.show { display:flex; }
     #sticker-overlay { display:none; position:fixed; inset:0; z-index:605; background:rgba(23,19,16,0.6); align-items:center; justify-content:center; padding:20px; }
     #sticker-overlay.show { display:flex; }
     .sm-video { position:relative; width:100%; padding-top:56.25%; border-radius:var(--radius-md); overflow:hidden; background:#000; margin:10px 0; }
@@ -1078,6 +1080,17 @@
     <h3>🎬 リオールジムからの特別メッセージ</h3>
     <div id="special-msg-body"></div>
     <button class="weight-cancel" onclick="closeSpecialMessage()">閉じる</button>
+  </div>
+</div>
+
+<!-- 写真・記録を消す前の確認（オーナー指示 2026-12-12：アプリで撮った写真はカメラロールに無いので、×の押し間違いで消えると戻せない） -->
+<div id="remove-confirm-overlay" onclick="closeRemoveConfirm()">
+  <div class="weight-dialog" onclick="event.stopPropagation()">
+    <div id="remove-confirm-thumb" style="margin-bottom:10px"></div>
+    <h3 style="margin:0 0 6px">削除しますか？</h3>
+    <p style="font-size:15px;color:#6B625B;margin:0 0 18px;line-height:1.6">削除すると、この写真と計算結果は元に戻せません。</p>
+    <button id="remove-confirm-yes" onclick="doRemoveConfirmed()" style="width:100%;padding:14px;border-radius:14px;border:none;background:#DC2626;color:white;font-size:18px;font-weight:700;cursor:pointer">はい（削除する）</button>
+    <button onclick="closeRemoveConfirm()" style="width:100%;margin-top:8px;padding:14px;border-radius:14px;border:1.5px solid #E7E2DC;background:white;color:#44403B;font-size:18px;font-weight:700;cursor:pointer">いいえ</button>
   </div>
 </div>
 
@@ -1444,34 +1457,22 @@
   <div class="modal-card has-scroll" style="background:white;border-radius:20px;padding:28px 24px;width:100%;max-width:340px;box-shadow:0 24px 48px rgba(0,0,0,0.18)">
    <div class="modal-scroll">
     <div style="font-size:15px;font-weight:700;color:#FF6B35;letter-spacing:0.14em;margin-bottom:8px">UPDATE</div>
-    <div style="font-size:18px;font-weight:800;margin-bottom:16px">📢 最新アップデート No.41</div>
+    <div style="font-size:18px;font-weight:800;margin-bottom:16px">📢 最新アップデート No.42</div>
     <div style="font-size:17px;line-height:1.9;color:#44403B;margin-bottom:22px">
       <div style="background:#FFF3EB;border:1px solid #FFD9C2;border-radius:12px;padding:12px 14px;margin-bottom:14px">
-        <b style="color:#B4460F">🎁 こまめ記録ポイントが100ポイントたまると、キーラン君のステッカーをプレゼント！</b>
+        <b style="color:#B4460F">🛠 写真の「×」を押し間違えても、すぐには消えないように修正しました</b>
       </div>
-      <!-- 100ポイントまでのイラスト（オーナー指示 2026-12-01）：1マス＝1ポイントのスタンプカード。数字は fillNoticeStickerCard() が端末とサーバーのポイントから入れる -->
-      <div id="notice-sticker-card" style="background:#FFFBF7;border:1.5px solid #FFE1CC;border-radius:16px;padding:14px 12px;text-align:center">
-        <div style="display:inline-block;padding:5px;background:#fff;border-radius:50%;box-shadow:0 4px 10px rgba(180,70,15,0.25);transform:rotate(-8deg)">
-          <img src="/static/chara-kieran.webp?v=1" alt="キーラン君ステッカー" style="width:76px;height:76px;object-fit:cover;border-radius:50%;display:block" draggable="false">
-        </div>
-        <div style="font-size:13px;font-weight:800;color:#B4460F;margin-top:4px">キーラン君ステッカー</div>
-        <div id="notice-sticker-status" style="font-size:18px;font-weight:800;margin:8px 0 10px;line-height:1.5">あと <span style="color:#FF6B35">—</span> ポイント</div>
-        <div id="notice-sticker-grid" style="display:grid;grid-template-columns:repeat(10,1fr);gap:4px;max-width:200px;margin:0 auto"></div>
-        <div style="display:flex;justify-content:space-between;max-width:240px;margin:6px auto 0;font-size:12px;color:#85807A">
-          <span><span style="color:#FF6B35">●</span>＝1ポイント（1段で10）</span><span style="color:#7C5CE0">◯ 10pt：特別メッセージ</span>
-        </div>
+      <div style="display:flex;gap:10px">
+        <span style="font-size:20px;flex-shrink:0">📸</span>
+        <span>アプリでそのまま撮った写真は、スマホのカメラロールに残りません。そのため、<b>×を押し間違えると写真が消えてしまう</b>ことがありました。ご不便をおかけし、申し訳ありませんでした。</span>
       </div>
       <div style="display:flex;gap:10px;margin-top:14px">
-        <span style="font-size:20px;flex-shrink:0">⏰</span>
-        <span><b>朝・昼・夜</b>の3回とも、その時間帯のうちに記録すると<b>1日1ポイント</b>です。</span>
-      </div>
-      <div style="display:flex;gap:10px;margin-top:14px">
-        <span style="font-size:20px;flex-shrink:0">🙋</span>
-        <span>100ポイントたまったら、<b>ジムのスタッフにお声かけください</b>。</span>
+        <span style="font-size:20px;flex-shrink:0">✅</span>
+        <span>これからは×（🗑）を押すと<b>「削除しますか？」</b>と確認が出て、<b>「はい」を押したときだけ</b>削除されます。</span>
       </div>
       <div style="border-top:1px dashed #E7DED6;margin-top:18px;padding-top:14px;font-size:15px;color:#6B625B">
-        <b>📝 前回のお知らせ（No.40）</b><br>
-        体重が思うように減らないときは、間食や飲み物も含めて、食事の写真を<b>いつもより多めに</b>アップしてみてください。
+        <b>📝 前回のお知らせ（No.41）</b><br>
+        こまめ記録ポイントが<b>100ポイント</b>たまると、<b>キーラン君のステッカー</b>をプレゼント！たまったら、ジムのスタッフにお声かけください。
         <div style="margin-top:10px"><b>📝 お願い（No.34）</b><br>
         お名前を<b>ニックネーム</b>か<b>苗字</b>に変えていただけると、アプリの改善にとても助かります。まだの方は下のボタンから変更できます。</div>
       </div>
@@ -4429,6 +4430,32 @@ async function addFiles(mealId, files) {
   }
 }
 
+// ×・🗑を押したら、すぐ消さずに「削除しますか？」を出す（オーナー指示 2026-12-12）。
+// アプリ上で撮った写真はカメラロールに保存されていないので、押し間違いで消えると撮り直すしかなかった。
+// 「はい」を押したときだけ removeItem() で消す。
+let _removeTarget = null;
+function confirmRemoveItem(mealId, itemId) {
+  const item = ((state[mealId] || {}).items || []).find(i => i.id === itemId);
+  if (!item) return;
+  _removeTarget = { mealId, itemId };
+  const thumb = document.getElementById('remove-confirm-thumb');
+  if (thumb) {
+    thumb.innerHTML = item.previewSrc
+      ? `<img src="${item.previewSrc}" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:12px">`
+      : `<div style="font-size:40px">${item.isCopy ? '✏️' : item.isText ? '📝' : '📷'}</div>`;
+  }
+  document.getElementById('remove-confirm-overlay').classList.add('show');
+}
+function closeRemoveConfirm() {
+  _removeTarget = null;
+  document.getElementById('remove-confirm-overlay').classList.remove('show');
+}
+function doRemoveConfirmed() {
+  const t = _removeTarget;
+  closeRemoveConfirm();
+  if (t) removeItem(t.mealId, t.itemId);
+}
+
 function removeItem(mealId, itemId) {
   state[mealId].items = state[mealId].items.filter(i => i.id !== itemId);
   if (!_editingDate) markItemDeleted(itemId);   // 他の端末との同期で復活しないように記録
@@ -4968,7 +4995,7 @@ function renderStrip(mealId) {
           <div class="th-pbar-wrap"><div class="th-pbar" style="width:${item.loadingPct||0}%"></div></div>
         </div>` : ''}
         ${!item.loading && item.waitingWeight ? `<div class="th-wait" onclick="openWeightGate()">⚖️ 体重待ち</div>` : ''}
-        ${!item.loading ? `<button class="th-remove" onclick="removeItem('${mealId}',${item.id})">✕</button>` : ''}
+        ${!item.loading ? `<button class="th-remove" onclick="confirmRemoveItem('${mealId}',${item.id})" aria-label="削除">✕</button>` : ''}
       </div>`;
   }).join('');
 }
@@ -4997,7 +5024,7 @@ function renderResults(mealId) {
           <span class="ic-cnt">B ${fmtCount(item.result.total_b_count)}</span>
           ${pr > 0 ? `<span class="ic-macro ic-pro">🥩${pr}g</span>` : ''}
           ${vg > 0 ? `<span class="ic-macro ic-veg">🥗${vg}g</span>` : ''}
-          <button class="result-delete-btn" onclick="removeItem('${mealId}',${item.id})" title="この写真と計算を削除">🗑</button>
+          <button class="result-delete-btn" onclick="confirmRemoveItem('${mealId}',${item.id})" title="この写真と計算を削除">🗑</button>
         </div>
       </div>
       <div style="padding:10px 14px 14px">
@@ -7543,7 +7570,7 @@ function skipSurvey() {
 // ═══════════════════════════════════════════
 //  アップデートお知らせ（各端末1回のみ）
 // ═══════════════════════════════════════════
-const NOTICE_KEY = 'ab-diet-notice-v43';
+const NOTICE_KEY = 'ab-diet-notice-v44';
 function closeUpdateNotice() {
   localStorage.setItem(NOTICE_KEY, '1');
   document.getElementById('update-notice-overlay').style.display = 'none';
