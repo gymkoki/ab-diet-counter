@@ -31,12 +31,17 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-# 本番のDBやメールに触れないよう、ローカルの SQLite だけを使う
-os.environ.pop("DATABASE_URL", None)
-os.environ.pop("STRIPE_SECRET_KEY", None)
-os.environ.pop("STRIPE_WEBHOOK_SECRET", None)
+# 本番のDBや課金の設定に触れないよう、ローカルの SQLite だけを使う。
+# app.py は読み込み時に .env を override=True で読み直すため、先に .env を（上書きせずに）読んでから
+# DB・課金の設定を外し、app の読み直しを止める（止めないと外した設定が戻り、そのDBに接続してしまう）。
+import dotenv  # noqa: E402
+dotenv.load_dotenv(os.path.join(ROOT, ".env"), override=False)   # APIキーなどは .env のものを使ってよい
+for _k in ("DATABASE_URL", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "BILLING_START"):
+    os.environ.pop(_k, None)
+dotenv.load_dotenv = lambda *a, **k: False
 
 import app as m  # noqa: E402
+assert not m._DATABASE_URL, "比較スクリプトが本番のDBを見ている"
 from PIL import Image  # noqa: E402
 
 # 1ドルあたりの円（費用の目安の換算用）

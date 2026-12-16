@@ -4,7 +4,7 @@
 //
 //   node tools/photo_compression_browser.js <写真のフォルダ> <出力フォルダ>
 //
-// 出力：<出力フォルダ>/<元の名前>.<variant>.jpg（variant = old / new）と manifest.json
+// 出力：<出力フォルダ>/<元のファイル名>.<variant>.jpg（variant = old / new）と manifest.json
 // ※ 会員の写真を使うときは、リポジトリの外のフォルダを指定すること（リポジトリは公開）。
 const fs = require('fs');
 const path = require('path');
@@ -52,7 +52,7 @@ function extractCompressImage(html) {
         let s = ''; for (let i = 0; i < ab.length; i += 0x8000) s += String.fromCharCode(...ab.subarray(i, i + 0x8000));
         return btoa(s);
       }, { src, b64: buf.toString('base64'), mime, name });
-      const outName = `${name.replace(/\.[^.]+$/, '')}.${variant}.jpg`;
+      const outName = `${name}.${variant}.jpg`;   // 元の拡張子も残す（meal.jpg と meal.png を取り違えない）
       const outBuf = Buffer.from(res, 'base64');
       fs.writeFileSync(path.join(outDir, outName), outBuf);
       entry.out[variant] = { file: outName, bytes: outBuf.length };
