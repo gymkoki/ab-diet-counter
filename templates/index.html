@@ -1457,22 +1457,20 @@
   <div class="modal-card has-scroll" style="background:white;border-radius:20px;padding:28px 24px;width:100%;max-width:340px;box-shadow:0 24px 48px rgba(0,0,0,0.18)">
    <div class="modal-scroll">
     <div style="font-size:15px;font-weight:700;color:#FF6B35;letter-spacing:0.14em;margin-bottom:8px">UPDATE</div>
-    <div style="font-size:18px;font-weight:800;margin-bottom:16px">📢 最新アップデート No.42</div>
+    <div style="font-size:18px;font-weight:800;margin-bottom:16px">📢 最新アップデート No.43</div>
     <div style="font-size:17px;line-height:1.9;color:#44403B;margin-bottom:22px">
       <div style="background:#FFF3EB;border:1px solid #FFD9C2;border-radius:12px;padding:12px 14px;margin-bottom:14px">
-        <b style="color:#B4460F">🛠 写真の「×」を押し間違えても、すぐには消えないように修正しました</b>
+        <b style="color:#B4460F">📢 ABダイエットアプリのご利用について（今後のご案内）</b>
       </div>
-      <div style="display:flex;gap:10px">
-        <span style="font-size:20px;flex-shrink:0">📸</span>
-        <span>アプリでそのまま撮った写真は、スマホのカメラロールに残りません。そのため、<b>×を押し間違えると写真が消えてしまう</b>ことがありました。ご不便をおかけし、申し訳ありませんでした。</span>
-      </div>
-      <div style="display:flex;gap:10px;margin-top:14px">
-        <span style="font-size:20px;flex-shrink:0">✅</span>
-        <span>これからは×（🗑）を押すと<b>「削除しますか？」</b>と確認が出て、<b>「はい」を押したときだけ</b>削除されます。</span>
-      </div>
+      <p style="margin:0 0 12px">いつもABダイエットアプリをご利用いただき、ありがとうございます。</p>
+      <p style="margin:0 0 12px">ABダイエットアプリは現在、<b>リオールジムで対面トレーニングを受けていただいている会員さま限定</b>でご利用いただける形に調整を進めています。</p>
+      <p style="margin:0 0 12px">そのため、<b>対面トレーニングの月額プランをご契約でない方</b>は、後日、これまでどおりの形ではアプリをご利用いただけなくなる予定です。</p>
+      <p style="margin:0 0 12px">ただ、これまで続けてくださった皆さまにも引き続きお使いいただけるよう、<b>有料のサービスとしてご継続いただける形</b>を準備しています。</p>
+      <p style="margin:0 0 12px"><b>具体的な日程や内容は、決まり次第あらためてお知らせします。</b>それまでは、これまでどおりご利用いただけます。</p>
+      <p style="margin:0">ご不明な点があれば、アプリの「修正希望・ご要望」からお気軽にお問い合わせください。</p>
       <div style="border-top:1px dashed #E7DED6;margin-top:18px;padding-top:14px;font-size:15px;color:#6B625B">
-        <b>📝 前回のお知らせ（No.41）</b><br>
-        こまめ記録ポイントが<b>100ポイント</b>たまると、<b>キーラン君のステッカー</b>をプレゼント！たまったら、ジムのスタッフにお声かけください。
+        <b>📝 前回のお知らせ（No.42）</b><br>
+        写真の×（🗑）を押すと<b>「削除しますか？」</b>と確認が出て、<b>「はい」を押したときだけ</b>削除されるように修正しました。
         <div style="margin-top:10px"><b>📝 お願い（No.34）</b><br>
         お名前を<b>ニックネーム</b>か<b>苗字</b>に変えていただけると、アプリの改善にとても助かります。まだの方は下のボタンから変更できます。</div>
       </div>
@@ -7570,7 +7568,7 @@ function skipSurvey() {
 // ═══════════════════════════════════════════
 //  アップデートお知らせ（各端末1回のみ）
 // ═══════════════════════════════════════════
-const NOTICE_KEY = 'ab-diet-notice-v44';
+const NOTICE_KEY = 'ab-diet-notice-v45';
 function closeUpdateNotice() {
   localStorage.setItem(NOTICE_KEY, '1');
   document.getElementById('update-notice-overlay').style.display = 'none';
