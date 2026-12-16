@@ -146,3 +146,25 @@ def test_notice_42_announces_delete_confirm_fix():
         return   # 次のお知らせに入れ替わったら、この検査は役目を終える
     body = html[m.start(): html.index("（奥松）", m.start())]
     assert "修正しました" in body and "削除しますか？" in body and "「はい」を押したときだけ" in body
+
+
+def test_notice_43_in_person_members_only():
+    """お知らせ No.43（オーナー指示 2026-12-16）：対面トレーニング会員限定に調整中であること、
+    対面の月額プランでない方は後日これまでどおりには使えなくなるが、有料で続けられる形を準備中であること、
+    日程は後日知らせること。オーナーが確認した文面のとおりに出す。"""
+    html = _html()
+    m = re.search(r"最新アップデート No\.(\d+)", html)
+    assert m and int(m.group(1)) >= 43
+    if int(m.group(1)) != 43:
+        return   # 次のお知らせに入れ替わったら、この検査は役目を終える
+    body = html[m.start(): html.index("（奥松）", m.start())]
+    text = re.sub(r"<[^>]+>", "", body)
+    for phrase in ("ABダイエットアプリのご利用について（今後のご案内）",
+                   "リオールジムで対面トレーニングを受けていただいている会員さま限定",
+                   "対面トレーニングの月額プランをご契約でない方",
+                   "これまでどおりの形ではアプリをご利用いただけなくなる予定",
+                   "有料のサービスとしてご継続いただける形",
+                   "具体的な日程や内容は、決まり次第あらためてお知らせします。",
+                   "それまでは、これまでどおりご利用いただけます。",
+                   "「修正希望・ご要望」からお気軽にお問い合わせください"):
+        assert phrase in text, f"「{phrase}」が入っていない"
