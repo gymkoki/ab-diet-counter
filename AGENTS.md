@@ -72,6 +72,9 @@
 9. **解析モデルの切り替えで解析が止まる**：Sonnet 5.5 に `thinking={"type":"disabled"}` を送ると 400 で全ての解析が失敗する。
    AIを呼ぶ入口は `_analysis_model()` と `_thinking_off(model)`（または `create_and_parse` の置き換え）を通すこと。
    管理画面で選べるモデルは `ANALYSIS_MODEL_CHOICES` だけ・比較テストは管理者専用で会員IDを画面に出さない。
+10. **写真の縮小でAIの入力が変わる**：端末の縮小（`compressImage()`・`UPLOAD_MAX_SIDE`＝1280・品質0.8）は、サーバーの縮小
+   （`prepare_image_for_api`・`MAX_IMAGE_DIMENSION`＝1024）より大きいままにする（端末側を1024未満にするとAIが見る画像が小さくなり精度が落ちる）。
+   会員の写真を `tools/` の比較スクリプトの結果やリポジトリに含めない（リポジトリは公開）。
 
 ### 指摘しなくてよいもの
 
