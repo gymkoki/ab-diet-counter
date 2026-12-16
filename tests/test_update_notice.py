@@ -134,3 +134,15 @@ def test_notice_41_shows_points_left_to_sticker():
     fn = html[html.index("function _drawNoticeStickerCard"):html.index("async function fillNoticePhotoStats")]
     assert "g - p" in fn and "100ポイント達成" in fn, "あと何ポイントか／達成したときの表示"
     assert "/api/meal-points" in fn and "mergeMealPoints" in fn, "サーバーの最新のポイントで描き直す"
+
+
+def test_notice_42_announces_delete_confirm_fix():
+    """お知らせ No.42（オーナー指示 2026-12-12）：アプリで撮った写真の×を押し間違えても消えないよう、
+    「削除しますか？」の確認を出す修正をしたことを全体に知らせる。"""
+    html = _html()
+    m = re.search(r"最新アップデート No\.(\d+)", html)
+    assert m and int(m.group(1)) >= 42
+    if int(m.group(1)) != 42:
+        return   # 次のお知らせに入れ替わったら、この検査は役目を終える
+    body = html[m.start(): html.index("（奥松）", m.start())]
+    assert "修正しました" in body and "削除しますか？" in body and "「はい」を押したときだけ" in body
