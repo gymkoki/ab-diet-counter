@@ -5039,6 +5039,11 @@ function renderResults(mealId) {
         ${(item.previewSrc || (item.text && item.text.trim())) ? `
         <button class="recalc-btn" onclick="toggleRecalcForm('${mealId}',${item.id})">✏️ 計算し直す</button>
         <div class="recalc-form" id="recalc-form-${mealId}-${item.id}">
+          <!-- 文章で訂正を上に（オーナー指示 2026-12-17：会員の声「②しか使わないのに、間違えて①に入力してしまう」） -->
+          <label>気になる点・訂正を入力</label>
+          <textarea class="recalc-textarea" id="recalc-text-${mealId}-${item.id}" placeholder="例：白米を一杯食べているので、B1回追加"></textarea>
+          <button class="btn-recalc btn-recalc-text" onclick="reanalyzeItem('${mealId}',${item.id})">🔄 再計算する</button>
+          <div class="recalc-divider">または食材とBカウントを直接追加</div>
           <label>食べた食材とBカウントを入力（そのまま追加されます）</label>
           <div class="recalc-add-row">
             <input type="text" class="recalc-food-input" id="recalc-food-${mealId}-${item.id}" placeholder="例：白米一杯">
@@ -5052,10 +5057,6 @@ function renderResults(mealId) {
             </select>
           </div>
           <button class="btn-recalc btn-addb" onclick="addManualFoodB('${mealId}',${item.id})">➕ Bカウントを追加</button>
-          <div class="recalc-divider">または文章で訂正</div>
-          <label>気になる点・訂正を入力</label>
-          <textarea class="recalc-textarea" id="recalc-text-${mealId}-${item.id}" placeholder="例：白米を一杯食べているので、B1回追加"></textarea>
-          <button class="btn-recalc btn-recalc-text" onclick="reanalyzeItem('${mealId}',${item.id})">🔄 再計算する</button>
         </div>` : ''}
         <button class="recalc-btn" id="copysave-${mealId}-${item.id}" onclick="saveItemAsCopyMeal('${mealId}',${item.id})">🍚 コピーご飯に登録</button>
       </div>
@@ -5451,7 +5452,8 @@ function toggleRecalcForm(mealId, itemId) {
   const form = document.getElementById(`recalc-form-${mealId}-${itemId}`);
   if (!form) return;
   form.classList.toggle('open');
-  if (form.classList.contains('open')) document.getElementById(`recalc-food-${mealId}-${itemId}`)?.focus();
+  // 開いたら上にある「気になる点・訂正」の欄に入力できるようにする（以前は下の食材名の欄に入り、押し間違いの元だった）
+  if (form.classList.contains('open')) document.getElementById(`recalc-text-${mealId}-${itemId}`)?.focus();
 }
 
 // 「食べた食材＋B何回分」をAIを介さずそのまま食材リストに追加してBカウントを加算する
