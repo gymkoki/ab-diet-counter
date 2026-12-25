@@ -60,7 +60,7 @@ def test_final_total_review():
 
 def test_examples_are_consistent_with_step2():
     """新しい例の数字が STEP2（kcal→B）と食い違わないこと。"""
-    for kcal, b in ((110, 0), (90, 0), (180, 0.5), (135, 0.5), (60, 0), (80, 0)):
+    for kcal, b in ((110, 0.5), (90, 0), (180, 0.5), (135, 0.5), (60, 0), (80, 0), (75, 0)):   # 2026-12-25：100kcalからB0.5
         assert m._b_from_kcal(kcal) == b
 
 

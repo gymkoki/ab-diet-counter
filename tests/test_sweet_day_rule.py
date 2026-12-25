@@ -3,7 +3,7 @@
 # オーナー指示 2026-10-01：
 #   お菓子は1回あたり120kcal未満ならB0回として計算しているが、
 #   お菓子・スイーツ・ジュースは1日の累積で
-#     120〜200kcal → B0.5回 ／ 200kcal超 → B1回
+#     100〜200kcal → B0.5回 ／ 200kcal超 → B1回（2026-12-25 に120→100）
 #   を追加する。累積でB0.5以上になったら画面に「特別ルール適用！」を表示する。
 #   （以前は「200kcal超で+1」だけだった。ジュースも対象に加えた）
 #
@@ -45,7 +45,7 @@ def _food(name, sweet_kcal, b_count, kcal=None):
 
 # ── ① サーバー側のしきい値 ─────────────────────────────
 @pytest.mark.parametrize("kcal,bonus", [
-    (0, 0), (119, 0), (120, 0.5), (160, 0.5), (200, 0.5), (201, 1), (450, 1),
+    (0, 0), (99, 0), (100, 0.5), (160, 0.5), (200, 0.5), (201, 1), (450, 1),   # 2026-12-25：100kcalから
 ])
 def test_server_bonus_thresholds(kcal, bonus):
     assert m._day_sweet_bonus_b(kcal) == bonus
@@ -108,7 +108,7 @@ def test_frontend_bonus_matches_server():
     end = html.index("function daySweetBonusB(items)")
     end = html.index("}", end) + 1
     js = html[start:end] + """
-const cases = [0, 119, 120, 160, 200, 201, 450];
+const cases = [0, 99, 100, 160, 200, 201, 450];
 const out = cases.map(k => sweetBonusFromKcal(k));
 const items = [
   { result: { foods: [ { sweet_kcal: 60, b_count: 0 }, { sweet_kcal: 84, b_count: 0 } ] } },
@@ -125,7 +125,7 @@ console.log(JSON.stringify({ out, kcal: daySweetB0Kcal(items), bonus: daySweetBo
         d = json.loads(proc.stdout)
     finally:
         os.unlink(path)
-    assert d["out"] == [m._day_sweet_bonus_b(k) for k in (0, 119, 120, 160, 200, 201, 450)], \
+    assert d["out"] == [m._day_sweet_bonus_b(k) for k in (0, 99, 100, 160, 200, 201, 450)], \
         "アプリとサーバーでしきい値がずれている"
     assert d["kcal"] == 144 and d["bonus"] == 0.5
 
@@ -142,7 +142,7 @@ def test_prompt_includes_juice_as_sweet():
     P = m.ANALYSIS_PROMPT
     assert "お菓子・スイーツ・スナック菓子・ジュース（甘い飲み物）なら" in P
     assert "炭酸飲料（コーラ・サイダー等）" in P and "スポーツドリンク" in P
-    assert "1日の合計が120〜200kcalならB0.5、200kcalを超えたらB1を追加する" in P
+    assert "1日の合計が100〜200kcalならB0.5、200kcalを超えたらB1を追加する" in P
     # 甘くない飲み物とお酒は対象外
     assert "甘くない飲み物（水・お茶・ブラックコーヒー" in P
     assert "アルコール飲料" in P
@@ -163,7 +163,7 @@ def test_special_rule_banner_is_shown():
 
 
 def test_update_notice_announces_the_rule():
-    """特別ルールの中身（120〜200kcal→＋0.5／200kcal超→＋1）が会員に見えること。
+    """特別ルールの中身（100〜200kcal→＋0.5／200kcal超→＋1）が会員に見えること。
 
     以前は告知した「最新アップデート No.35」の本文を直接検査していたが、
     お知らせは新しい内容へ入れ替わっていくため、そこに固定すると
@@ -171,5 +171,5 @@ def test_update_notice_announces_the_rule():
     検査対象を、ルールが適用されたときに常に出る「特別ルール適用！」の表示へ移した。"""
     html = _html()
     assert "特別ルール適用！" in html
-    assert "120〜200kcal → ＋0.5" in html, "＋0.5 になる範囲が画面に出ない"
+    assert "100〜200kcal → ＋0.5" in html, "＋0.5 になる範囲が画面に出ない"
     assert "200kcal超 → ＋1" in html, "＋1 になる範囲が画面に出ない"

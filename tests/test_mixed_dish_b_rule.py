@@ -31,19 +31,19 @@ def test_rule_exists_b_food_judged_by_its_own_kcal():
 def test_tonjiru_bad_example_is_explicitly_forbidden():
     """オーナーが指摘した誤り方そのものを悪い例として載せている。"""
     assert "❌ 悪い例：豚汁を1項目にまとめて" in P
-    assert "野菜・汁分≒160kcal→120〜200→B0.5" in P
+    assert "野菜・汁分≒140kcal→100〜200→B0.5" in P
 
 
 def test_tonjiru_correct_example_is_b0():
-    """豚バラ30g≒110kcalならB0、というオーナーの判断が正しい例として入っている。"""
-    assert "豚バラ30g×366/100≒110kcal→120kcal未満→B0" in P
+    """豚バラだけで100kcal未満ならB0（2026-12-25 にしきい値が100kcalになったので、例は豚バラ25g≒90kcal）。"""
+    assert "豚バラ25g×366/100≒90kcal→100kcal未満→B0" in P
     assert "豚汁全体で B0" in P
 
 
 def test_a_part_keeps_real_kcal_for_daily_total():
     """A食材の項目を0kcalにすると1日の摂取カロリーが減ってしまうので、実kcalを入れる。"""
     assert "kcal_per_serving には実際のkcalを入れる（1日の摂取カロリーの合計に使うため、0にしない）" in P
-    assert "摂取カロリーは合計160kcalのまま正しく残る" in P
+    assert "摂取カロリーは合計140kcalのまま正しく残る" in P
 
 
 def test_large_b_portion_still_counts():
@@ -56,7 +56,7 @@ def test_split_items_use_schema_category_values():
     また、B食材がB0になっても category をAに変えない（豚バラはB食材のまま）。"""
     assert "name「豚汁の豚バラ」／category「B」" in P
     assert "category「A」／kcal_per_serving 50" in P
-    assert "120kcal未満でB0になってもAに変えない" in P
+    assert "100kcal未満でB0になってもAに変えない" in P
 
 
 def test_pork_belly_example_points_to_the_rule():
