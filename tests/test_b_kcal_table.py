@@ -68,3 +68,41 @@ def test_food_row_hides_the_calculation():
     fn = html[html.index("function buildFoodRows"):]
     fn = fn[:fn.index("\n}\n")]
     assert "esc(food.reason)" not in fn, "食材の行に計算式（reason）を出さない"
+
+
+def test_prompt_examples_between_100_and_120_are_not_b0():
+    """100〜119kcalの例を「→0」「B0」と書かない（Codex 指摘 PR #281：コーラ250ml・スポーツドリンクが古い表のままだった）。"""
+    import re
+    bad = []
+    for line in m.ANALYSIS_PROMPT.split("\n"):
+        if any(w in line for w in ("未満", "A食材", "矛盾", "丸めない")):   # 禁止・悪い例の説明は除く
+            continue
+        for mt in re.finditer(r"(1[01]\d)kcal", line):
+            if re.search(r"→\s*(?:B)?0(?![.\d])|B0(?![.\d])", line[mt.end():mt.end() + 40]):
+                bad.append(line.strip())
+    assert not bad, bad
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node が見つからないためスキップ")
+def test_quantity_button_rescales_items_saved_with_the_old_table():
+    """旧表で保存した「もち1個・110kcal・B0」を2倍にしたらB1（Codex 指摘 PR #281：0×2でB0のままだった）。"""
+    html = _html()
+    js = ""
+    for name in ("function bFromKcal", "function legacyBFromKcal", "function isBananaOnly", "function bananaPieces",
+                 "function bananaB", "function scaledBCount"):
+        src = html[html.index(name):]
+        js += src[:src.index("\n}\n") + 3]
+    js += ("const f = {name:'もち', category:'B', reason:''};"
+           "console.log(JSON.stringify([scaledBCount(f, {b_count:0, kcal_per_serving:110, amount:'1個'}, 2),"
+           " scaledBCount(f, {b_count:0.5, kcal_per_serving:110, amount:'1個'}, 2),"
+           " scaledBCount({name:'ごま油', category:'B', reason:''}, {b_count:0.5, kcal_per_serving:90, amount:''}, 2)]));")
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
+        tmp.write(js)
+        path = tmp.name
+    try:
+        res = subprocess.run(["node", path], capture_output=True, text=True)
+        assert res.returncode == 0, res.stderr
+        out = json.loads(res.stdout)
+    finally:
+        os.unlink(path)
+    assert out == [1, 1, 1], "旧表・新表の記録はkcalから付け直し、例外（最低B0.5）の項目は掛け算のまま"

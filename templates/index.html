@@ -4279,6 +4279,14 @@ function bFromKcal(kcal) {
   if (kcal <= 800) return 2;
   return 2 + Math.ceil((kcal - 800) / 400);
 }
+// 2026-12-24 までの換算表（120未満=0／120〜200=0.5／200〜400=1／400超=2、以降200kcalごとに+0.5）。
+// その頃に保存した記録が「ふつうの基準どおりの項目」かを見分けるためだけに使う（量ボタンで新しい表に付け直す）。
+function legacyBFromKcal(kcal) {
+  if (kcal < 120) return 0;
+  if (kcal <= 200) return 0.5;
+  if (kcal <= 400) return 1;
+  return 2 + 0.5 * Math.max(0, Math.ceil((kcal - 400) / 200) - 1);
+}
 // ── バナナの本数でBを決める（会員の声 2026-10-24：「バナナ4分の1が、B0の時と0.5の時がある」） ──
 //   1本未満 → B0 ／ 1〜1.5本 → B0.5 ／ 2本以上 → B1（以降はkcalのSTEP2。ただし最低B1）
 // ※サーバー側（app.py の _is_banana_only / _banana_pieces / _banana_b）と同じ計算にすること。
@@ -4327,7 +4335,7 @@ function scaledBCount(food, base, factor) {
     const p0 = bananaPieces(`${food.name || ''} ${base.amount || ''}`, isFinite(k0) ? k0 : null);
     if (p0 != null) return bananaB(p0 * factor, k);
   }
-  if (k != null && b0 === bFromKcal(k0)) return bFromKcal(k);
+  if (k != null && (b0 === bFromKcal(k0) || b0 === legacyBFromKcal(k0))) return bFromKcal(k);
   const v = b0 * factor * 2;
   return (factor < 1 ? Math.floor(v + 1e-9) : Math.round(v)) / 2;
 }
