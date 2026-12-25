@@ -129,7 +129,7 @@ def test_dashboard_has_record_card():
 def test_untestable_metric_is_not_called_no_difference(planted):
     """ばらつきが無く検定できない項目を「差は見られません（p<0.001）」と書かないこと。"""
     r = _by_key(m._record_behavior_compare())["record_day_rate"]
-    if r["p_holm"] is None and r["diff"] is not None:
+    if r["p"] is None and r["diff"] is not None:
         assert "検定はできません" in r["summary"]
         assert "差は見られません" not in r["summary"]
 
@@ -154,7 +154,7 @@ def test_slot_rates(planted):
 
 
 def test_slot_comparison_does_not_change_existing_results(planted):
-    """朝昼夕の比較は別の組で補正する（既存の6項目の Holm 補正を変えないため）。"""
+    """朝昼夕の比較は既存の6項目とは別の表に出す。"""
     res = m._record_behavior_compare()
     assert [r["key"] for r in res["results"]] == [k[0] for k in m.RECORD_METRICS]
     assert [r["key"] for r in res["slot_results"]] == [k[0] for k in m.RECORD_SLOT_METRICS]

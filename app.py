@@ -3777,7 +3777,7 @@ def _cut_success_compare():
         app.logger.warning("cut success compare skipped: %s", e)
         return None
     keys = ("key", "label", "unit", "digits", "per", "loss", "gain",
-            "diff", "p_holm", "significant", "g", "summary")
+            "diff", "p", "significant", "g", "summary")
     out = {
         "params": res["params"],
         "coverage": res["coverage"],
@@ -7728,8 +7728,7 @@ DIET_METRICS = (
 )
 
 # 「小鉢の数」の比較（オーナーの仮説の検証 2026-10-03）で比べる項目。
-# 既存の DIET_METRICS とは別の組にする（同じ組に足すと、既存の比較の Holm 補正の
-# 対象が増えて、これまで有意だった結果が変わってしまうため）。
+# 既存の DIET_METRICS とは別の組にする（表を分けて見やすくするため。p 値は補正しない）。
 DISH_METRICS = (
     ("dishes_per_meal",   "皿（小鉢）の数",              "皿",   1, "1食あたり"),
     ("b_dishes_per_meal", "B食材を含む皿の数",           "皿",   1, "1食あたり"),
@@ -7784,8 +7783,7 @@ RECORD_METRICS = (
 
 
 # 朝・昼・夕・間食の比較（オーナー質問 2026-10-12「体感的に夕食の写真が上がっていない気がする」）。
-# 上の RECORD_METRICS とは別の組にして別に Holm 補正する（同じ組に足すと、既存の比較の
-# 補正の対象が増えて、これまでの結果が変わってしまうため）。分母はどれも「記録した日」。
+# 上の RECORD_METRICS とは別の表にする（p 値は補正しない）。分母はどれも「記録した日」。
 RECORD_SLOT_METRICS = (
     ("morning_rate", "朝ごはん（4〜10時）を記録した日",  "%", 0, "記録した日のうち"),
     ("noon_rate",    "昼ごはん（10〜16時）を記録した日", "%", 0, "記録した日のうち"),
@@ -7806,7 +7804,7 @@ def _record_behavior_compare(weight_days=DIET_ANALYSIS_WEIGHT_DAYS, goal="cut",
                              group_names=("成功群", "失敗群")):
     """減量の成功群（体重の傾きがマイナス）と失敗群（0以上）で、記録のしかたを比べる。
 
-    会員ごとに直近 weight_days 日の値を出し、会員1人＝1票で Welch の t 検定＋Holm補正。
+    会員ごとに直近 weight_days 日の値を出し、会員1人＝1票で Welch の t 検定（p 値は補正しない）。
     ・記録した日の割合：その会員の最初の記録日（期間の初日より前なら期間の初日）〜今日のうち、
       1件でも記録した日の割合
     ・記録の回数／写真の枚数：記録した日1日あたり（写真＝「写真で記録」の操作の回数）
@@ -7922,10 +7920,9 @@ def _record_behavior_compare(weight_days=DIET_ANALYSIS_WEIGHT_DAYS, goal="cut",
                 "g": g, "effect": ds.effect_label(g),
                 "loss_members": len(loss), "gain_members": len(gain),
             })
-        adj = ds.holm([r["p"] for r in results])
-        for r, pa in zip(results, adj):
-            r["p_holm"] = pa
-            r["significant"] = pa is not None and pa < 0.05
+        # p 値は補正しない（オーナー指示 2026-12-25：項目ごとに別の2群比較なので t 検定1回ずつ）
+        for r in results:
+            r["significant"] = r["p"] is not None and r["p"] < 0.05
             r["summary"] = _diet_metric_sentence(r)
         return results
 
@@ -8060,10 +8057,10 @@ def _diet_analysis(weight_days=DIET_ANALYSIS_WEIGHT_DAYS,
             "gain_members": len(gain),
         })
 
-    adj = ds.holm([r["p"] for r in results])
-    for r, pa in zip(results, adj):
-        r["p_holm"] = pa
-        r["significant"] = pa is not None and pa < 0.05
+    # p 値は補正しない（オーナー指示 2026-12-25：「摂取カロリーの違い」「野菜の違い」は
+    # それぞれ別の問いで、2群の t 検定1回ずつで済む。Holm 補正はやめた）
+    for r in results:
+        r["significant"] = r["p"] is not None and r["p"] < 0.05
         r["summary"] = _diet_metric_sentence(r)
 
     headline = [r for r in results
@@ -8110,7 +8107,7 @@ def _diet_metric_sentence(r):
     amount = f"{abs(diff):,.{nd}f}{r['unit']}"
     direction = "多い" if diff > 0 else "少ない"
     head = f"{r['label']}：{gl}の方が{r.get('per') or '1日あたり'} {amount} {direction}"
-    p = r["p_holm"]
+    p = r["p"]
     if p is None:
         # 両群とも全員が同じ値などで、ばらつきが無く検定できないとき
         return f"{head}（ばらつきが無いため検定はできません）。"

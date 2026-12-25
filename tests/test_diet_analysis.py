@@ -199,7 +199,7 @@ def test_detects_the_planted_vegetable_difference(seeded):
 
 
 def test_does_not_invent_differences(seeded):
-    """仕込んでいない項目を「有意」と言わないこと（Holm 補正の効き目）。"""
+    """仕込んでいない項目を「有意」と言わないこと。"""
     res = _by_key(m._diet_analysis())
     for key in ("kcal", "protein_g", "b_count"):
         assert res[key]["significant"] is False, f"{key} に偽の有意差が出ています"
