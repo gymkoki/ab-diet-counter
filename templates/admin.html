@@ -2067,7 +2067,7 @@
           <td style="padding:8px;text-align:right">${_daFmt(x.loss.mean, nd)}${escapeHtml(x.unit)}</td>
           <td style="padding:8px;text-align:right">${_daFmt(x.gain.mean, nd)}${escapeHtml(x.unit)}</td>
           <td style="padding:8px;text-align:right;font-weight:800">${diff}</td>
-          <td style="padding:8px;text-align:right">${_daP(x.p_holm)}</td>
+          <td style="padding:8px;text-align:right">${_daP(x.p)}</td>
           <td style="padding:8px;text-align:center">${sig}</td>
         </tr>`;
       }).join('');
@@ -2081,7 +2081,7 @@
           <th style="padding:8px;text-align:right">成功群<br>平均</th>
           <th style="padding:8px;text-align:right">失敗群<br>平均</th>
           <th style="padding:8px;text-align:right">差<br>(成功−失敗)</th>
-          <th style="padding:8px;text-align:right">p値<br>(Holm補正)</th>
+          <th style="padding:8px;text-align:right">p値</th>
           <th style="padding:8px"></th>
         </tr>${body}</table></div>`;
       const sentencesOf = list => `<div style="margin-top:10px">${(list || []).map(x =>
@@ -2192,7 +2192,7 @@
           <td style="padding:8px;text-align:right">${_daFmt(x.loss.mean, nd)} <span style="color:#9CA3AF;font-size:11px">±${_daFmt(x.loss.sd, nd)}</span></td>
           <td style="padding:8px;text-align:right">${_daFmt(x.gain.mean, nd)} <span style="color:#9CA3AF;font-size:11px">±${_daFmt(x.gain.sd, nd)}</span></td>
           <td style="padding:8px;text-align:right;font-weight:800">${diff}</td>
-          <td style="padding:8px;text-align:right">${_daP(x.p_holm)}</td>
+          <td style="padding:8px;text-align:right">${_daP(x.p)}</td>
           <td style="padding:8px;text-align:right">${x.g == null ? '—' : x.g.toFixed(2)}<div style="font-size:10px;color:#9CA3AF">${escapeHtml(x.effect)}</div></td>
           <td style="padding:8px;text-align:center">${sig}</td>
         </tr>`;
@@ -2203,7 +2203,7 @@
           <th style="padding:8px;text-align:right">減量群<br>平均±SD</th>
           <th style="padding:8px;text-align:right">増量群<br>平均±SD</th>
           <th style="padding:8px;text-align:right">差<br>(減量−増量)</th>
-          <th style="padding:8px;text-align:right">p値<br>(Holm補正)</th>
+          <th style="padding:8px;text-align:right">p値</th>
           <th style="padding:8px;text-align:right">効果量<br>g</th>
           <th style="padding:8px"></th>
         </tr>${rows}</table></div>`;
@@ -2236,7 +2236,7 @@
         </table></div></details>` : '';
 
       const note = `<div style="font-size:11px;color:#9CA3AF;margin-top:10px;line-height:1.7">
-        ※ p値は6項目をまとめて検定しているため Holm 法で補正済みです（偶然の「有意」を防ぐため）。
+        ※ p値は項目ごとの2群の t 検定（補正なし）です。
         効果量 g の目安：0.2〜 小／0.5〜 中／0.8〜 大。人数が少ないうちは p値より効果量を重視してください。
         「有意」でない＝「差が無い」ではなく、「今の人数では差があると言い切れない」という意味です。</div>`;
 
@@ -2302,7 +2302,7 @@
           <td style="padding:8px;text-align:right">${_daFmt(x.loss.mean, nd)} <span style="color:#9CA3AF;font-size:11px">±${_daFmt(x.loss.sd, nd)}</span><div style="font-size:10px;color:#9CA3AF">${x.loss.n}人</div></td>
           <td style="padding:8px;text-align:right">${_daFmt(x.gain.mean, nd)} <span style="color:#9CA3AF;font-size:11px">±${_daFmt(x.gain.sd, nd)}</span><div style="font-size:10px;color:#9CA3AF">${x.gain.n}人</div></td>
           <td style="padding:8px;text-align:right;font-weight:800">${diff}</td>
-          <td style="padding:8px;text-align:right">${_daP(x.p_holm)}</td>
+          <td style="padding:8px;text-align:right">${_daP(x.p)}</td>
           <td style="padding:8px;text-align:right">${x.g == null ? '—' : x.g.toFixed(2)}<div style="font-size:10px;color:#9CA3AF">${escapeHtml(x.effect)}</div></td>
           <td style="padding:8px;text-align:center">${sig}</td>
         </tr>`;
@@ -2313,7 +2313,7 @@
           <th style="padding:8px;text-align:right">減量できている人<br>平均±SD</th>
           <th style="padding:8px;text-align:right">できていない人<br>平均±SD</th>
           <th style="padding:8px;text-align:right">差<br>(できている−いない)</th>
-          <th style="padding:8px;text-align:right">p値<br>(Holm補正)</th>
+          <th style="padding:8px;text-align:right">p値</th>
           <th style="padding:8px;text-align:right">効果量<br>g</th>
           <th style="padding:8px"></th>
         </tr>${rows}</table></div>`;
@@ -2346,7 +2346,7 @@
         </table></div></details>` : '';
 
       const note = `<div style="font-size:11px;color:#9CA3AF;margin-top:10px;line-height:1.7">
-        ※ p値は6項目をまとめて検定しているため Holm 法で補正済みです。効果量 g の目安：0.2〜 小／0.5〜 中／0.8〜 大。
+        ※ p値は項目ごとの2群の t 検定（補正なし）です。効果量 g の目安：0.2〜 小／0.5〜 中／0.8〜 大。
         「有意」でない＝「差が無い」ではなく、「今の人数・日数では差があると言い切れない」という意味です。</div>`;
 
       wrap.innerHTML = answer + warn + cov + table + sentences + mem + note;

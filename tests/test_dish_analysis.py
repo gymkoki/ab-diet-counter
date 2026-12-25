@@ -166,7 +166,7 @@ def test_dish_analysis_compares_cut_members_only(client, seeded):
 
 
 def test_existing_diet_panel_is_unchanged():
-    """既存パネルの比較項目（＝Holm補正の対象）は増やさない。"""
+    """既存パネルの比較項目は増やさない。"""
     assert [k for k, *_ in m.DIET_METRICS] == ["kcal", "veg_g", "protein_g", "b_count", "fruit_g", "meals"]
     keys = {mt[0] for mt in m.DISH_METRICS}
     assert {"dishes_per_meal", "b_dishes_per_meal", "small_b_count", "small_b_kcal"} <= keys
