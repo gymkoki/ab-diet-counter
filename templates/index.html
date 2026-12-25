@@ -937,7 +937,7 @@
   </div>
   <div id="sweet-bonus-bar" style="display:none;text-align:center;background:rgba(255,255,255,0.14);padding:6px 20px 8px;font-size:16px;font-weight:600;color:rgba(255,255,255,0.95);line-height:1.5">
     <span style="display:inline-block;background:#FFF;color:#E8622C;font-weight:800;border-radius:999px;padding:1px 12px">🍬 特別ルール適用！ ＋<span id="sweet-bonus-num">0.5</span>カウント</span><br>
-    <span style="font-size:14px">お菓子・スイーツ・ジュース 合計<span id="sweet-bonus-kcal" style="font-weight:800;font-variant-numeric:tabular-nums">0</span>kcal（<span id="sweet-bonus-rule">120〜200kcal → ＋0.5</span>）</span>
+    <span style="font-size:14px">お菓子・スイーツ・ジュース 合計<span id="sweet-bonus-kcal" style="font-weight:800;font-variant-numeric:tabular-nums">0</span>kcal（<span id="sweet-bonus-rule">100〜200kcal → ＋0.5</span>）</span>
   </div>
   <div id="sushi-bonus-bar" style="display:none;text-align:center;background:rgba(255,255,255,0.14);padding:6px 20px 8px;font-size:16px;font-weight:600;color:rgba(255,255,255,0.95);line-height:1.5">
     <span style="display:inline-block;background:#FFF;color:#E8622C;font-weight:800;border-radius:999px;padding:1px 12px">🍣 特別ルール適用！ ＋<span id="sushi-bonus-num">0.5</span>カウント</span><br>
@@ -2872,7 +2872,7 @@ function updateDailyTotal() {
     const dot = document.getElementById(`dot-${m.id}`);
     if (dot) dot.classList.toggle('visible', done.length > 0);
   });
-  // お菓子・スイーツ・ジュースの1日累積ルール：少量B0でも合計120〜200kcalで+0.5、200kcal超で+1
+  // お菓子・スイーツ・ジュースの1日累積ルール：少量B0でも合計100〜200kcalで+0.5、200kcal超で+1
   // 果物ジュースは1日の合計kcalでSTEP2（多く数えるほうを採る。daySweetAndJuice）
   const sj = daySweetAndJuice(allItems);
   const sweetKcal  = sj.sweetKcal;
@@ -2912,7 +2912,7 @@ function updateDailyTotal() {
     if (sweetBonus > 0) {
       sKcal.textContent = Math.round(sweetKcal);
       if (sNum)  sNum.textContent  = fmtCount(sweetBonus);
-      if (sRule) sRule.textContent = sweetBonus >= 1 ? '200kcal超 → ＋1' : '120〜200kcal → ＋0.5';
+      if (sRule) sRule.textContent = sweetBonus >= 1 ? '200kcal超 → ＋1' : '100〜200kcal → ＋0.5';
       sBar.style.display = '';
     } else {
       sBar.style.display = 'none';
@@ -4229,12 +4229,12 @@ function mealProtein(r) {
 //  お菓子・スイーツ・ジュースの1日累積ルール（オーナー指示 2026-10-01）
 //  1回ぶんは少量でB0（ノーカウント）でも、その日のお菓子・スイーツ・ジュース
 //  （B0のもの）の実kcalを合計して、特別ルールとして1日のBカウントに足す：
-//    120〜200kcal → +0.5 ／ 200kcal超 → +1
+//    100〜200kcal → +0.5 ／ 200kcal超 → +1
 //  ※1回で既にB0.5以上が付いたものは、その時点で数えているので対象外
 //    （＝各食材の b_count が 0 のものだけを累積する。二重計上の防止）。
 //  ※サーバー側（app.py の _day_sweet_bonus_b）と同じしきい値にすること。
 // ═══════════════════════════════════════════
-const SWEET_DAY_HALF_KCAL = 120;
+const SWEET_DAY_HALF_KCAL = 100;
 const SWEET_DAY_FULL_KCAL = 200;
 
 // その日の「B0のお菓子・スイーツ・ジュース」の実kcal合計を求める（全食事の食材を横断）。
@@ -4251,7 +4251,7 @@ function daySweetB0Kcal(items) {
   return kcal;
 }
 
-// その日の累積による追加Bカウント（120〜200kcalで+0.5、200kcal超で+1、それ未満は0）。
+// その日の累積による追加Bカウント（100〜200kcalで+0.5、200kcal超で+1、それ未満は0）。
 function sweetBonusFromKcal(kcal) {
   if (kcal > SWEET_DAY_FULL_KCAL) return 1;
   if (kcal >= SWEET_DAY_HALF_KCAL) return 0.5;
@@ -4271,11 +4271,13 @@ function daySweetBonusB(items) {
 const SUSHI_RICE_KCAL_PER_G = 1.68;
 
 // 実kcal → Bカウント（解析ルールのSTEP2と同じ。400超は200kcalごとに+0.5）
+// kcal → B（オーナー指示 2026-12-25）：100未満=0／100〜200=0.5／200〜400=1／400〜800=2、800超は400kcalごとに+1
 function bFromKcal(kcal) {
-  if (kcal < 120) return 0;
+  if (kcal < 100) return 0;
   if (kcal <= 200) return 0.5;
   if (kcal <= 400) return 1;
-  return 2 + 0.5 * Math.max(0, Math.ceil((kcal - 400) / 200) - 1);
+  if (kcal <= 800) return 2;
+  return 2 + Math.ceil((kcal - 800) / 400);
 }
 // ── バナナの本数でBを決める（会員の声 2026-10-24：「バナナ4分の1が、B0の時と0.5の時がある」） ──
 //   1本未満 → B0 ／ 1〜1.5本 → B0.5 ／ 2本以上 → B1（以降はkcalのSTEP2。ただし最低B1）
@@ -5593,7 +5595,7 @@ function buildFoodRows(foods, mealId, itemId) {
             <span class="food-badge ${badgeClass}">${badgeLabel}</span>
             ${kcalLabel}${food.amount ? ` ・ ${esc(food.amount)}` : ''}${(food.protein_g && food.protein_g > 0) ? ` ・ 🥩${Math.round(food.protein_g)}g` : ''}${(food.veg_g && food.veg_g > 0) ? ` ・ 🥗${Math.round(food.veg_g)}g` : ''}
           </div>
-          ${food.reason ? `<div class="food-meta">${esc(food.reason)}</div>` : ''}
+          ${''/* 計算式（reason）は画面に出さない（オーナー指示 2026-12-25：「250gとかの計算はよく分からんので消して」） */}
         </div>
         <div class="food-cnt">
           <div class="n ${!isB?'zero':''}">${isB ? fmtCount(food.b_count) : '−'}</div>
@@ -6546,7 +6548,7 @@ function kcalToExBCount(kcal) {
   if (kcal >= 800)  return 3;
   if (kcal >= 400)  return 2;
   if (kcal >= 200)  return 1;
-  if (kcal >= 120)  return 0.5;
+  if (kcal >= 100)  return 0.5;   // 食事のBと同じしきい値（オーナー指示 2026-12-25）
   return 0;
 }
 

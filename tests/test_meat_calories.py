@@ -81,8 +81,8 @@ def test_bacon_amount_examples_recalculated():
     """ベーコンの量別の判定例が400kcal/100gで再計算されていること。"""
     src = _read(APP)
     for kw in [
-        "ベーコン1枚（約10g・約40kcal）→ 120kcal未満 → 0カウント",
-        "ベーコン3枚（約30g・約120kcal）→ 120〜200kcal → 0.5カウント",
+        "ベーコン1枚（約10g・約40kcal）→ 100kcal未満 → 0カウント",
+        "ベーコン3枚（約30g・約120kcal）→ 100〜200kcal → 0.5カウント",
         "ベーコン1人前（約60g・約240kcal）→ 200kcal超 → 1カウント",
         "ベーコン大量（約120g・約480kcal）→ 400kcal超 → 2カウント",
     ]:

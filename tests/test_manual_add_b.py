@@ -89,7 +89,7 @@ def test_add_white_rice_b1_updates_breakdown_totals_and_saves():
 
 
 @needs_node
-@pytest.mark.parametrize("b", ["0.5", "1", "2", "2.5", "3"])
+@pytest.mark.parametrize("b", ["0.5", "1", "2", "3"])   # 1.5・2.5 は kcal の段に無い（2026-12-25 の換算表）
 def test_added_kcal_is_numeric_and_maps_back_to_the_chosen_b(b):
     """kcal は数値（サーバーの1日集計 `_summarize_day_meals` は数値しか足さない）で、
     STEP2（bFromKcal）に当てると会員が選んだBに戻ること。"""

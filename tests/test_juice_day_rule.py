@@ -81,7 +81,7 @@ def test_ai_value_is_kept():
     (2, 0.5),     # 180kcal → B0.5
     (3, 1.0),     # 270kcal → B1
     (5, 2.0),     # 450kcal → B2（以前のお菓子ルールでは +1 止まり）
-    (7, 2.5),     # 630kcal → B2.5
+    (7, 2),       # 630kcal → B2（2026-12-25：400〜800kcal は B2）
 ])
 def test_juice_is_counted_by_daily_total(bottles, bonus):
     foods = _filled([ORANGE] * bottles)

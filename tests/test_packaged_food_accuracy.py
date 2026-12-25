@@ -35,15 +35,15 @@ def test_prompt_banana_exception_is_declared_in_step2():
     """STEP2のしきい値ルール側にも例外を明記し、矛盾した指示にしないこと。"""
     p = m.ANALYSIS_PROMPT
     assert "このしきい値の例外" in p
-    assert "120kcal未満でも下記の最低カウント" in p
+    assert "100kcal未満でも下記の最低カウント" in p
     # 表示kcalとBカウントの一致ルールとも整合が取れていること
     assert "ただしバナナだけは例外" in p
-    assert "表示kcalを120に水増しせず" in p
+    assert "表示kcalを100に水増しせず" in p
 
 
 def test_prompt_banana_exception_is_narrow():
     """例外を広げず、バナナ以外に波及させないこと。"""
-    assert "これ以外の食材で、120kcal未満なのにカウントを付けることはしない" in m.ANALYSIS_PROMPT
+    assert "これ以外の食材で、100kcal未満なのにカウントを付けることはしない" in m.ANALYSIS_PROMPT
 
 
 # ── ② パッケージ商品は「まるごと1項目」 ──────────────────────────
