@@ -1922,9 +1922,9 @@ def _merge_records(src, dst):
                                     [dst] + params)
                         if cur.fetchone():
                             continue            # アカウント側に同じ日の記録がある：どちらも消さずに残す
-                        if tbl == "meal_album" and rec["date"] in meal_days:
-                            # 食事の明細（daily_meals）を移さない日は、アルバムも元の記録に残す（明細と食い違うと、
-                            # アカウント側で保存したときに移したアルバムが消されるため。Codex 指摘 2026-12-27）
+                        if tbl in ("meal_album", "daily_meals") and rec["date"] in meal_days:
+                            # アカウント側にその日の食事（明細かアルバム）があった日は、明細もアルバムも元の記録に残す
+                            # （明細とアルバムが食い違うと、保存や内訳の補完のときに片方の写真が消されるため。Codex 指摘 2026-12-27）
                             continue
                         if tbl == "daily_weight" and (_is_removed_weight(cur, dst, rec["date"], rec["weight"])
                                                       or _is_removed_weight(cur, src, rec["date"], rec["weight"])):

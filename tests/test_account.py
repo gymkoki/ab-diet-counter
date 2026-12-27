@@ -59,7 +59,7 @@ def _clean():
               "member_devices", "gym_roster"):
         _exec(f"DELETE FROM {t}")
     for t in ("daily_b_count", "daily_weight", "daily_meals", "daily_nutrition", "daily_exercise", "daily_diary",
-              "meal_points", "usage_log", "action_log", "user_profile", "meal_album", "weight_removed"):
+              "meal_points", "usage_log", "action_log", "user_profile", "meal_album", "weight_removed", "daily_meals"):
         _exec(f"DELETE FROM {t} WHERE user_id LIKE {m.PH}", ("acc-%",))
     m._login_fails.clear()
     m._mail_sends.clear()
@@ -474,3 +474,17 @@ def test_all_album_photos_of_a_free_day_move_together(client, mails):
     _login(client, mails, "acc-p2", token=tok)
     assert _q("SELECT COUNT(*) FROM meal_album WHERE user_id='acc-main' AND date='2026-12-09'")[0][0] == 3
     assert _q("SELECT COUNT(*) FROM meal_album WHERE user_id='acc-p2'")[0][0] == 0
+
+
+def test_meal_details_stay_when_the_account_already_has_an_album_that_day(client, mails):
+    """アカウント側にアルバムだけ残っている日（明細は期限切れ）に、別のスマホの明細を移さない（アルバムを壊さない）。"""
+    from conftest import unlock_device
+    _login(client, mails, "acc-main")
+    m._mail_sends.clear()
+    _put(f"INSERT INTO meal_album (user_id, date, item_id, created_at) VALUES ({m.PH},'2026-12-10','a-1','x')", ("acc-main",))
+    _put(f"INSERT INTO daily_meals (user_id, date, payload, created_at) VALUES ({m.PH},'2026-12-10','[]','x')", ("acc-p2",))
+    tok = unlock_device("acc-p2", "tok-p2")
+    _login(client, mails, "acc-p2", token=tok)
+    assert _q("SELECT COUNT(*) FROM daily_meals WHERE user_id='acc-main' AND date='2026-12-10'")[0][0] == 0
+    assert _q("SELECT COUNT(*) FROM daily_meals WHERE user_id='acc-p2' AND date='2026-12-10'")[0][0] == 1
+    assert _q("SELECT item_id FROM meal_album WHERE user_id='acc-main'") == [("a-1",)]
