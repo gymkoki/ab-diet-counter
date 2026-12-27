@@ -71,6 +71,14 @@ def _billing_disabled_by_default(monkeypatch):
     monkeypatch.delenv("STRIPE_WEBHOOK_SECRET", raising=False)
 
 
+# ── アカウント（メールアドレスだけ・2026-12-27）──────────────────────
+# メールアドレスのハッシュに使う鍵。本番では Render の環境変数に入れる。テストでは決まった値を入れておく
+# （鍵が無いときの振る舞いを試すテストだけが外す）。
+@pytest.fixture(autouse=True)
+def _email_hash_key(monkeypatch):
+    monkeypatch.setenv("EMAIL_HASH_KEY", "test-email-hash-key-0123456789abcdef")
+
+
 def unlock_device(uid, token="test-token"):
     """uid の端末を「合言葉を通過済み」にする。"""
     m.init_db()

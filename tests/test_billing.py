@@ -38,7 +38,7 @@ def _reset():
     try:
         cur = conn.cursor()
         for t in ("billing_accounts", "daily_b_count", "daily_weight", "daily_meals",
-                  "daily_nutrition", "usage_log", "accounts"):
+                  "daily_nutrition", "usage_log", "email_accounts"):
             cur.execute(f"DELETE FROM {t}")
         cur.execute("DELETE FROM settings WHERE key IN ('billing_preorder_open','billing_disabled','legal_business_info')")
         conn.commit()
@@ -47,12 +47,12 @@ def _reset():
 
 
 def _account(uid, email="member@example.com"):
-    """お申し込みはアカウントから（2026-11-10）。テスト用にアカウントを1つ作る。"""
+    """お申し込みはアカウントから（2026-11-10）。テスト用にアカウントを1つ作る（メールはハッシュだけ・2026-12-27）。"""
     conn = m._get_conn()
     try:
         cur = conn.cursor()
-        cur.execute(f"INSERT INTO accounts (email,user_id,password_hash,created_at,updated_at) "
-                    f"VALUES ({m.PH},{m.PH},'x','x','x')", (email, uid))
+        cur.execute(f"INSERT INTO email_accounts (email_hash,user_id,created_at) "
+                    f"VALUES ({m.PH},{m.PH},'x')", (m._email_hash(email), uid))
         conn.commit()
     finally:
         conn.close()
@@ -249,7 +249,7 @@ def test_webhook_checkout_completed_activates(on, monkeypatch):
     assert r.status_code == 200
     row = m._billing_row("u-pay")
     assert row["status"] == "active" and row["customer_id"] == "cus_9"
-    assert row["email"] == "pay@example.com"
+    assert not row["email"]          # 支払いのメールアドレスは Stripe が持つ。こちらには残さない（2026-12-27）
     assert row["current_period_end"].startswith("2026-12-01")
     _record("u-pay", datetime.date(2026, 9, 1))
     assert m.billing_state("u-pay", today=datetime.date(2026, 11, 2))["state"] == "subscribed"

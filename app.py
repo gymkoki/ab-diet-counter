@@ -8,6 +8,8 @@ import json
 import time
 import math
 import random
+import hmac
+import hashlib
 import secrets
 import unicodedata
 import datetime
@@ -1047,16 +1049,31 @@ def init_db():
             )
         """)
 
-        # リオールジム会員（無料）の登録（オーナー指示 2026-11-28：コード＋本名＋ニックネーム。
-        # 本名をオーナーが見て、ジムの会員でない人は管理画面で外す）。status は active / removed。
+        # アカウント（メールアドレスだけ・オーナー指示 2026-12-27）：メールアドレスはそのまま持たず、
+        # 鍵（環境変数 EMAIL_HASH_KEY）つきのハッシュだけを user_id に結びつける。パスワードは無い。
         cur.execute("""
-            CREATE TABLE IF NOT EXISTS gym_members (
-                user_id    TEXT PRIMARY KEY,
-                real_name  TEXT NOT NULL,
-                nickname   TEXT NOT NULL,
-                status     TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
+            CREATE TABLE IF NOT EXISTS email_accounts (
+                email_hash    TEXT PRIMARY KEY,
+                user_id       TEXT NOT NULL UNIQUE,
+                created_at    TEXT NOT NULL,
+                last_login_at TEXT
+            )
+        """)
+        # ログインの確認コード（メールで送る6桁。ハッシュだけを保存し、15分で無効）
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS email_login_codes (
+                email_hash TEXT PRIMARY KEY,
+                code_hash  TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                attempts   INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            )
+        """)
+        # ジムのプランの契約者リスト（オーナーが毎月取り込む Excel のメールアドレスを、同じ鍵でハッシュにしたもの）
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS gym_roster (
+                email_hash  TEXT PRIMARY KEY,
+                imported_at TEXT NOT NULL
             )
         """)
 
@@ -1076,9 +1093,8 @@ def init_db():
             )
         """)
 
-        # アカウント（メールアドレス＋パスワード。オーナー指示 2026-11-10）。
-        # 今までの記録はすべて user_id に紐づいているので、アカウントは「今の user_id にメールとパスワードを結びつける」だけ。
-        # 記録を別の場所へ移す処理は無い（＝有料化後もそのまま引き継がれる）。パスワードはハッシュだけを保存する。
+        # 以前のアカウント（メールアドレス＋パスワード。2026-11-10〜12-27）。新しい形（email_accounts）へ移したら
+        # 中身は消す（_migrate_password_accounts）。移す前の古いDBのために、テーブルの定義だけは残しておく。
         cur.execute("""
             CREATE TABLE IF NOT EXISTS accounts (
                 email         TEXT PRIMARY KEY,
@@ -1240,6 +1256,20 @@ def init_db():
             conn.rollback()
     finally:
         conn.close()
+    # 支払いのメールアドレスは Stripe が持つので、こちらに残っている分は消す（2026-12-27・流出時の被害を小さく）
+    try:
+        conn = _get_conn()
+        try:
+            conn.cursor().execute("UPDATE billing_accounts SET email=NULL WHERE email IS NOT NULL")
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        pass
+    # 以前の「メール＋パスワード」のアカウントを、メールのハッシュだけの形へ移す（鍵があるときだけ・何度呼んでも同じ）
+    migrate = globals().get("_migrate_password_accounts")
+    if migrate:
+        migrate()
 
 
 try:
@@ -1485,9 +1515,8 @@ def _member_gate_blocked(uid, token=None):
     if mode == "account":
         # 有料化後：アカウント登録済みの記録で、その通行証を持つ端末だけ（新しいIDを作って無料期間を繰り返せないように）。
         # DBが読めないときは止めない（合言葉と同じ方針）。
-        # リオールジム会員として登録した人（コード＋本名）は、アカウントが無くても通す。
         try:
-            has_account = bool(_account_by_uid(uid)) or _is_gym_member(uid)
+            has_account = bool(_account_by_uid(uid))
         except Exception:
             return None
         if has_account and _is_unlocked(uid, token):
@@ -1507,14 +1536,13 @@ def member_status():
     account_required = False
     if mode == "account":
         try:
-            account_required = not ((_account_by_uid(uid) or _is_gym_member(uid)) and _is_unlocked(uid, token))
+            account_required = not (_account_by_uid(uid) and _is_unlocked(uid, token))
         except Exception:
             account_required = False
     return jsonify({
         "gate_active": mode == "passphrase",
         "unlocked":    _is_unlocked(uid, token),
         "account_required": account_required,
-        "gym_signup":  _gym_signup_open_safe(),
         "start_date":  MEMBER_GATE_START,
     })
 
@@ -1576,56 +1604,66 @@ def member_unlock():
 
 
 # ══════════════════════════════════════════════════════════════
-#  アカウント（メールアドレス＋パスワード）オーナー指示 2026-11-10
-#  ・今の端末の user_id にメールとパスワードを結びつける。記録はすべて user_id に付いているので、
-#    登録しても記録は動かない（＝今までの履歴が有料化後もそのまま使える）。
-#  ・登録はメールに届く6桁の確認コードで仕上げる（本人のメールであることを確かめる。
-#    すでに登録済みのアドレスには「登録済みです」のメールを送り、画面の応答は同じにして登録の有無を明かさない）。
-#  ・その user_id の持ち主であることを確かめてから登録する（通行証。有料化前は合言葉を通った端末だけ）。
-#  ・機種変更・別の端末ではメールとパスワードでログインし、その user_id に切り替える
-#    （画面側は連携コードと同じ adoptLinkedAccount() で、その端末にだけある記録も合流させる）。
+#  アカウント（メールアドレスだけ・パスワードなし）オーナー指示 2026-12-27
+#  「なるべく少ない情報でアカウントを作れるように」「万が一情報が流出しても被害を最小限に」。
+#  ・会員が入れるのはメールアドレスだけ。ログインのたびに、そのアドレスへ6桁のコードを送って本人を確かめる。
+#    パスワードは預からない（＝漏れるパスワードが無い。使い回しの被害も出ない）。
+#  ・メールアドレスはそのまま保存しない。鍵（環境変数 EMAIL_HASH_KEY）つきのハッシュ（HMAC-SHA256）だけを
+#    email_accounts に残す。鍵はデータベースとは別の場所なので、DBやバックアップが丸ごと漏れてもアドレスは出ない。
+#    コードのメールは、会員がその場で入れたアドレスへ送る（保存したものから送るのではない）。
+#  ・記録はすべて端末で作った user_id に付いている。アカウント＝今の user_id にメールのハッシュを結びつけるだけで、
+#    記録を移す処理は無い。機種変更・別の端末では同じアドレスでログインし、その user_id に切り替える
+#    （画面側は adoptLinkedAccount() で、その端末にだけある記録も合流させる）。
 #  ・ログインした端末には、その user_id の通行証を渡す（合言葉の代わり）。
 #  ・有料化が始まったら合言葉は終わり、AIを使う入口は「アカウント＋その通行証」で守る（_member_gate_blocked）。
-#  ・パスワード・確認コードはハッシュだけを保存する。メールアドレス・パスワードはログに出さない。
-#  ・ログインの失敗・確認メールの送信は回数を制限する（総当たり・メール爆撃の対策）。
+#  ・ジム会員（無料）は、オーナーが毎月取り込む Excel のメールアドレス（同じ鍵のハッシュ・gym_roster）と照合する。
+#  ・確認コードはハッシュだけを保存する。メールアドレス・コードはログに出さない。
+#  ・コードの入力ミス・メールの送信は回数を制限する（総当たり・メール爆撃の対策）。
+#  ・以前の「メール＋パスワード」の accounts は、鍵があれば起動時にハッシュへ移し、元のアドレスとパスワードは消す
+#    （_migrate_password_accounts。オーナー了承 2026-12-27）。
 # ══════════════════════════════════════════════════════════════
-# 会員にアカウント登録を案内するまで、画面（設定の欄・合言葉の画面のログイン）を出さず、新しい登録も受け付けない
+# 会員に案内するまで、画面（設定の欄・合言葉の画面のログイン）を出さず、新しい登録も受け付けない
 # （オーナー指示 2026-11-15：「会員登録や有料化など新しい取り組みは今日しないで」）。始めるときは環境変数を 1 にする。
-# すでに登録された人のアカウント・記録はそのまま（ログイン・再設定のAPIも動く）。
+# すでに登録された人はログインできる（受付前でも、登録済みのアドレスにだけコードを送る）。
 ACCOUNT_UI_ENABLED = os.environ.get("ACCOUNT_UI_ENABLED", "").strip() == "1"
-ACCOUNT_PASSWORD_MIN = 8
-ACCOUNT_CODE_TTL_MIN = 30            # 確認コード（登録・再設定）の有効時間
-ACCOUNT_RESET_TTL_MIN = ACCOUNT_CODE_TTL_MIN
-ACCOUNT_RESET_MAX_ATTEMPTS = 5       # 1つの確認コードで間違えてよい回数
-ACCOUNT_LOGIN_MAX_FAILS = 8          # 同じIPからの失敗がこの回数に達したら一時ロック
+ACCOUNT_KEY_MIN_LEN = 32             # EMAIL_HASH_KEY の最低の長さ（短い鍵は総当たりで破られうる）
+ACCOUNT_CODE_TTL_MIN = 15            # ログインの確認コードの有効時間
+ACCOUNT_CODE_MAX_ATTEMPTS = 5        # 1つの確認コードで間違えてよい回数
+ACCOUNT_LOGIN_MAX_FAILS = 8          # 同じIPからのコードの入力ミスがこの回数に達したら一時ロック
 ACCOUNT_LOGIN_WINDOW_SEC = 900
 ACCOUNT_MAIL_MIN_GAP_SEC = 60        # 同じ宛先へ確認メールを送る間隔
 ACCOUNT_MAIL_MAX_PER_EMAIL = 5       # 同じ宛先へ1時間に送る上限
 ACCOUNT_MAIL_MAX_PER_IP = 20         # 同じIPから1時間に送る上限
-ACCOUNT_GATE_MESSAGE = ("ご利用には、メールアドレスとパスワードのアカウント登録（またはログイン）が必要です。"
-                        "設定の「📧 アカウント」からお手続きください。")
+ACCOUNT_GATE_MESSAGE = ("ご利用には、メールアドレスの登録（ログイン）が必要です。"
+                        "設定の「📧 メールアドレスで登録・ログイン」からお手続きください。")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _login_fails = {}                    # ip -> [失敗時刻(epoch), ...]
 _login_fails_lock = threading.Lock()
 _mail_sends = {}                     # ("email"|"ip", 値) -> [送信時刻(epoch), ...]
-_DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_urlsafe(16))   # 未登録のときに照合する見せかけ
 _mail_sends_lock = threading.Lock()
 
 
 def _norm_email(v):
-    return str(v or "").strip().lower()
+    """照合用にそろえる（全角・半角、大文字・小文字、前後の空白）。"""
+    return unicodedata.normalize("NFKC", str(v or "")).strip().lower()
 
 
 def _valid_email(email):
     return bool(email) and len(email) <= 254 and bool(_EMAIL_RE.match(email))
 
 
-def _mask_email(email):
-    """画面に出すときの伏せ字（例：ta****@gmail.com）。"""
-    name, _, dom = (email or "").partition("@")
-    if not dom:
-        return ""
-    return (name[:2] + "*" * max(2, len(name) - 2)) + "@" + dom
+def _email_key():
+    """メールアドレスのハッシュに使う鍵。未設定・短すぎるときは None（アカウントの登録・ログインを止める）。"""
+    key = (os.environ.get("EMAIL_HASH_KEY") or "").strip()
+    return key if len(key) >= ACCOUNT_KEY_MIN_LEN else None
+
+
+def _email_hash(email):
+    """メールアドレスの代わりに保存する値（鍵つきの HMAC-SHA256・16進）。鍵が無ければ例外。"""
+    key = _email_key()
+    if not key:
+        raise RuntimeError("EMAIL_HASH_KEY is not set")
+    return hmac.new(key.encode("utf-8"), _norm_email(email).encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def _account_by_uid(uid):
@@ -1635,25 +1673,54 @@ def _account_by_uid(uid):
     conn = _get_conn()
     try:
         cur = conn.cursor()
-        cur.execute(f"SELECT email, user_id, password_hash FROM accounts WHERE user_id={PH}", (uid,))
+        cur.execute(f"SELECT email_hash, user_id FROM email_accounts WHERE user_id={PH}", (uid,))
         r = cur.fetchone()
     finally:
         conn.close()
-    return {"email": r[0], "user_id": r[1], "password_hash": r[2]} if r else None
+    return {"email_hash": r[0], "user_id": r[1]} if r else None
 
 
-def _account_by_email(email):
-    email = _norm_email(email)
-    if not email:
+def _account_by_hash(eh):
+    if not eh:
         return None
     conn = _get_conn()
     try:
         cur = conn.cursor()
-        cur.execute(f"SELECT email, user_id, password_hash FROM accounts WHERE email={PH}", (email,))
+        cur.execute(f"SELECT email_hash, user_id FROM email_accounts WHERE email_hash={PH}", (eh,))
         r = cur.fetchone()
     finally:
         conn.close()
-    return {"email": r[0], "user_id": r[1], "password_hash": r[2]} if r else None
+    return {"email_hash": r[0], "user_id": r[1]} if r else None
+
+
+def _migrate_password_accounts():
+    """以前の「メール＋パスワード」のアカウントを、メールのハッシュだけの形へ移し、元のアドレスとパスワードを消す。
+    鍵が無いあいだは何もしない（鍵を入れた次の起動で移す）。何度呼んでも同じ結果になる。"""
+    if not _email_key():
+        return
+    try:
+        with _db_lock:
+            conn = _get_conn()
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT email, user_id, created_at FROM accounts")
+                rows = cur.fetchall()
+                for email, uid, created in rows:
+                    eh = _email_hash(email)
+                    cur.execute(f"SELECT 1 FROM email_accounts WHERE email_hash={PH} OR user_id={PH}", (eh, uid))
+                    if not cur.fetchone():
+                        cur.execute(f"INSERT INTO email_accounts (email_hash, user_id, created_at, last_login_at) "
+                                    f"VALUES ({PH},{PH},{PH},NULL)", (eh, uid, created))
+                cur.execute("DELETE FROM accounts")
+                cur.execute("DELETE FROM account_pending")
+                cur.execute("DELETE FROM account_reset_codes")
+                conn.commit()
+            finally:
+                conn.close()
+        if rows:
+            app.logger.warning("migrated %d password accounts to email hashes", len(rows))
+    except Exception as e:
+        app.logger.error("password account migration failed: %s", type(e).__name__)
 
 
 def _login_locked(ip):
@@ -1669,29 +1736,21 @@ def _login_fail(ip):
         _login_fails.setdefault(ip, []).append(time.time())
 
 
-def _mail_send_allowed(email, ip):
+def _mail_send_allowed(email_key, ip):
     """確認メールを送ってよいか（同じ宛先は60秒あけて1時間に5通まで・同じIPは1時間に20通まで）。
     送ってよければ記録して True。第三者が会員の受信箱へ大量に送ったり、届いたコードを次々に
-    無効にして再設定を邪魔したりできないようにする。"""
+    無効にしてログインを邪魔したりできないようにする。email_key は宛先のハッシュ（アドレスを手元に残さない）。"""
     now = time.time()
     with _mail_sends_lock:
-        e = [t for t in _mail_sends.get(("email", email), []) if now - t < 3600]
+        e = [t for t in _mail_sends.get(("email", email_key), []) if now - t < 3600]
         i = [t for t in _mail_sends.get(("ip", ip), []) if now - t < 3600]
         if (e and now - e[-1] < ACCOUNT_MAIL_MIN_GAP_SEC) or len(e) >= ACCOUNT_MAIL_MAX_PER_EMAIL \
                 or len(i) >= ACCOUNT_MAIL_MAX_PER_IP:
-            _mail_sends[("email", email)], _mail_sends[("ip", ip)] = e, i
+            _mail_sends[("email", email_key)], _mail_sends[("ip", ip)] = e, i
             return False
-        _mail_sends[("email", email)] = e + [now]
+        _mail_sends[("email", email_key)] = e + [now]
         _mail_sends[("ip", ip)] = i + [now]
         return True
-
-
-def _password_problem(pw):
-    if len(pw) < ACCOUNT_PASSWORD_MIN:
-        return f"パスワードは{ACCOUNT_PASSWORD_MIN}文字以上にしてください。"
-    if len(pw) > 128:
-        return "パスワードが長すぎます（128文字まで）。"
-    return None
 
 
 def _device_token_for(uid):
@@ -1759,240 +1818,152 @@ def _code_ok(code, code_hash):
 
 @app.route("/api/account/status")
 def api_account_status():
-    """この端末（user_id）がアカウント登録済みか。メールは伏せ字で返す。"""
+    """この端末（user_id）が登録済みか、ジム会員として照合できたか。メールアドレスは持っていないので返さない。"""
     uid = (request.args.get("user_id") or "").strip()
+    token = (request.headers.get("X-Device-Token") or request.args.get("token") or "").strip()
     try:
         acc = _account_by_uid(uid)
+        gym = bool(acc) and _is_gym_member(uid)
     except Exception as e:
         app.logger.warning("account status failed: %s", type(e).__name__)
         return jsonify({"error": "読み込みに失敗しました"}), 503
-    return jsonify({"registered": bool(acc), "email": _mask_email(acc["email"]) if acc else None,
-                    "password_min": ACCOUNT_PASSWORD_MIN})
+    # 登録済みの記録でも、この端末が通行証を持っていなければログインの欄を出す
+    # （連携コードで記録だけ切り替えた端末など。Codex 指摘 2026-12-27）
+    return jsonify({"registered": bool(acc), "this_device": bool(acc) and _is_unlocked(uid, token),
+                    "gym": gym, "enabled": ACCOUNT_UI_ENABLED, "ready": bool(_email_key())})
 
 
-@app.route("/api/account/register", methods=["POST"])
-def api_account_register():
-    """登録の1段目：メールアドレスへ確認コードを送る（まだアカウントは作らない）。
-    すでに登録済みのアドレスには「登録済みです」のメールを送り、画面への応答は同じにする。"""
+@app.route("/api/account/code", methods=["POST"])
+def api_account_code():
+    """ログイン（初めてなら登録）の確認コードをメールで送る。登録の有無は答えない（応答はいつも同じ）。"""
     data = request.get_json(silent=True) or {}
-    uid = (data.get("user_id") or "").strip()
     email = _norm_email(data.get("email"))
-    pw = str(data.get("password") or "")
-    token = request.headers.get("X-Device-Token", "")
-    if not ACCOUNT_UI_ENABLED:
-        return jsonify({"error": "アカウント登録は現在受け付けていません。"}), 403
-    if not uid:
-        return jsonify({"error": "端末を識別できませんでした。アプリを開き直してください。"}), 400
-    try:
-        owns = _owns_uid(uid, token)
-    except Exception as e:
-        app.logger.error("account owner check failed: %s", type(e).__name__)
-        return jsonify({"error": "登録に失敗しました。時間をおいてもう一度お試しください。"}), 503
-    if not owns:
-        if _member_gate_active():
-            return jsonify({"error": MEMBER_GATE_MESSAGE, "unlock_required": True}), 403
-        return jsonify({"error": "この端末では登録できません。お手数ですがリオールジムのスタッフにお問い合わせください。"}), 403
     if not _valid_email(email):
         return jsonify({"error": "メールアドレスの形式が正しくありません。"}), 400
-    problem = _password_problem(pw)
-    if problem:
-        return jsonify({"error": problem}), 400
-    sent_msg = {"ok": True, "pending": True,
-                "message": "確認コードをメールで送りました。届いた6桁のコードを入力して登録を完了してください。"}
+    if not _email_key():
+        return jsonify({"error": "現在メールアドレスでのログインを準備中です。しばらくお待ちください。"}), 503
+    ok_msg = {"ok": True, "message": "確認コードをメールで送りました。届いた6桁のコードを入力してください。"}
     try:
-        if _account_by_uid(uid):
-            return jsonify({"error": "この端末の記録はすでにアカウント登録済みです。"}), 409
-        if not _mail_send_allowed(email, _client_ip()):
+        eh = _email_hash(email)
+        if not _mail_send_allowed(eh, _client_ip()):
             return jsonify({"error": "確認メールの送信が続いています。少し時間をおいてお試しください。"}), 429
-        if _account_by_email(email):
-            _send_account_mail(email, "[ABダイエット] このメールアドレスは登録済みです",
-                               "ABダイエットで、このメールアドレスのアカウント登録が試みられました。\n"
-                               "このアドレスはすでに登録されています。別の端末から入る場合は、アプリの\n"
-                               "「設定 → 📧 アカウント → ログイン」からお入りください。パスワードを忘れた場合は\n"
-                               "同じ画面の「パスワードを忘れた方はこちら」から再設定できます。\n"
-                               "お心当たりが無い場合は、このメールは破棄してください。")
-            return jsonify(sent_msg)
+        # 受付前（会員に案内する前）は、登録済みのアドレスにだけ送る（新しい登録はまだ受け付けない）
+        if not ACCOUNT_UI_ENABLED and not _account_by_hash(eh):
+            return jsonify(ok_msg)
         code = f"{secrets.randbelow(1000000):06d}"
-        expires = (datetime.datetime.now(JST) + datetime.timedelta(minutes=ACCOUNT_CODE_TTL_MIN)).isoformat()
+        now = datetime.datetime.now(JST)
+        expires = (now + datetime.timedelta(minutes=ACCOUNT_CODE_TTL_MIN)).isoformat()
         with _db_lock:
             conn = _get_conn()
             try:
                 cur = conn.cursor()
-                cur.execute(f"DELETE FROM account_pending WHERE user_id={PH}", (uid,))
-                cur.execute(f"INSERT INTO account_pending (user_id, email, password_hash, code_hash, expires_at, attempts) "
-                            f"VALUES ({PH},{PH},{PH},{PH},{PH},0)",
-                            (uid, email, generate_password_hash(pw), generate_password_hash(code), expires))
+                cur.execute(f"DELETE FROM email_login_codes WHERE email_hash={PH}", (eh,))
+                cur.execute(f"INSERT INTO email_login_codes (email_hash, code_hash, expires_at, attempts, created_at) "
+                            f"VALUES ({PH},{PH},{PH},0,{PH})", (eh, generate_password_hash(code), expires, now.isoformat()))
                 conn.commit()
             finally:
                 conn.close()
-        _send_account_mail(email, "[ABダイエット] アカウント登録の確認コード",
-                           "ABダイエットのアカウント登録の確認コードです。\n\n"
+        _send_account_mail(email, "[ABダイエット] ログインの確認コード",
+                           "ABダイエットのログイン（メールアドレスの登録）の確認コードです。\n\n"
                            f"確認コード：{code}\n\n"
-                           f"アプリの画面にこの6桁を入力すると、登録が完了します（{ACCOUNT_CODE_TTL_MIN}分間有効）。\n"
-                           "お心当たりが無い場合は、このメールは破棄してください（登録はされません）。")
+                           f"アプリの画面にこの6桁を入力してください（{ACCOUNT_CODE_TTL_MIN}分間有効）。\n"
+                           "このコードは誰にも教えないでください。リオールジムのスタッフがコードをお尋ねすることはありません。\n"
+                           "お心当たりが無い場合は、このメールは破棄してください（何も変わりません）。")
     except Exception as e:
-        app.logger.error("account register failed: %s", type(e).__name__)
+        app.logger.error("account code mail failed: %s", type(e).__name__)
         return jsonify({"error": "確認コードのメールを送れませんでした。時間をおいてもう一度お試しください。"}), 503
-    return jsonify(sent_msg)
-
-
-def _login_response(acc):
-    try:
-        token = _device_token_for(acc["user_id"])
-    except Exception as e:
-        app.logger.error("account token failed: %s", type(e).__name__)
-        token = None
-    return jsonify({"ok": True, "user_id": acc["user_id"], "token": token,
-                    "email": _mask_email(acc["email"]), "profile": _profile_brief(acc["user_id"])})
-
-
-@app.route("/api/account/register/confirm", methods=["POST"])
-def api_account_register_confirm():
-    """登録の2段目：メールに届いた確認コードを確かめて、アカウントを作る。"""
-    data = request.get_json(silent=True) or {}
-    uid = (data.get("user_id") or "").strip()
-    code = str(data.get("code") or "").strip()
-    if not ACCOUNT_UI_ENABLED:
-        return jsonify({"error": "アカウント登録は現在受け付けていません。"}), 403
-    bad = jsonify({"error": "確認コードが違うか、期限が切れています。もう一度「登録する」を押してください。"}), 400
-    try:
-        if not _owns_uid(uid, request.headers.get("X-Device-Token", "")):
-            return jsonify({"error": "この端末では登録できません。"}), 403
-        with _db_lock:
-            conn = _get_conn()
-            try:
-                cur = conn.cursor()
-                cur.execute(f"SELECT email, password_hash, code_hash, expires_at, attempts FROM account_pending "
-                            f"WHERE user_id={PH}", (uid,))
-                row = cur.fetchone()
-                if not row or row[3] < datetime.datetime.now(JST).isoformat() or int(row[4]) >= ACCOUNT_RESET_MAX_ATTEMPTS:
-                    return bad
-                if not _code_ok(code, row[2]):
-                    cur.execute(f"UPDATE account_pending SET attempts=attempts+1 WHERE user_id={PH}", (uid,))
-                    conn.commit()
-                    return bad
-                email = row[0]
-                cur.execute(f"SELECT 1 FROM accounts WHERE email={PH} OR user_id={PH}", (email, uid))
-                if cur.fetchone():
-                    cur.execute(f"DELETE FROM account_pending WHERE user_id={PH}", (uid,))
-                    conn.commit()
-                    return jsonify({"error": "このメールアドレス（またはこの端末の記録）はすでに登録されています。"
-                                             "「ログイン」からお入りください。"}), 409
-                ts = datetime.datetime.now(JST).isoformat()
-                cur.execute(f"INSERT INTO accounts (email, user_id, password_hash, created_at, updated_at) "
-                            f"VALUES ({PH},{PH},{PH},{PH},{PH})", (email, uid, row[1], ts, ts))
-                cur.execute(f"DELETE FROM account_pending WHERE user_id={PH}", (uid,))
-                conn.commit()
-            finally:
-                conn.close()
-        acc = _account_by_uid(uid)
-    except Exception as e:
-        app.logger.error("account register confirm failed: %s", type(e).__name__)
-        return jsonify({"error": "登録に失敗しました。時間をおいてもう一度お試しください。"}), 503
-    return _login_response(acc)
-
-
-@app.route("/api/account/login", methods=["POST"])
-def api_account_login():
-    """メールとパスワードでログインし、その記録（user_id）と通行証を返す。"""
-    data = request.get_json(silent=True) or {}
-    email = _norm_email(data.get("email"))
-    pw = str(data.get("password") or "")
-    ip = _client_ip()
-    if _login_locked(ip):
-        return jsonify({"error": "ログインの失敗が続いたため、しばらくお待ちください（約15分）。"}), 429
-    try:
-        acc = _account_by_email(email)
-    except Exception as e:
-        app.logger.error("account login lookup failed: %s", type(e).__name__)
-        return jsonify({"error": "ログインできませんでした。時間をおいてもう一度お試しください。"}), 503
-    # 未登録のアドレスでも同じ重さの照合をする（応答時間の差から登録の有無が分からないように）
-    ok = check_password_hash(acc["password_hash"] if acc else _DUMMY_PASSWORD_HASH, pw)
-    if not acc or not pw or not ok:
-        _login_fail(ip)
-        return jsonify({"error": "メールアドレスかパスワードが違います。"}), 401
-    # 成功しても、このIPの失敗の記録は消さない（自分のアカウントで成功を挟めばロックを避けられてしまうため）。
-    return _login_response(acc)
-
-
-@app.route("/api/account/password-reset/request", methods=["POST"])
-def api_account_reset_request():
-    """パスワード再設定の確認コードをメールで送る。登録の有無は答えない（他人のメールを調べられないように）。"""
-    data = request.get_json(silent=True) or {}
-    email = _norm_email(data.get("email"))
-    if not _valid_email(email):
-        return jsonify({"error": "メールアドレスの形式が正しくありません。"}), 400
-    ok_msg = {"ok": True, "message": "登録されているメールアドレスなら、確認コードを送りました。メールをご確認ください。"}
-    if not _mail_send_allowed(email, _client_ip()):
-        return jsonify({"error": "確認メールの送信が続いています。少し時間をおいてお試しください。"}), 429
-    try:
-        acc = _account_by_email(email)
-    except Exception:
-        return jsonify({"error": "時間をおいてもう一度お試しください。"}), 503
-    if not acc:
-        return jsonify(ok_msg)
-    code = f"{secrets.randbelow(1000000):06d}"
-    expires = (datetime.datetime.now(JST) + datetime.timedelta(minutes=ACCOUNT_RESET_TTL_MIN)).isoformat()
-    try:
-        with _db_lock:
-            conn = _get_conn()
-            try:
-                cur = conn.cursor()
-                cur.execute(f"DELETE FROM account_reset_codes WHERE email={PH}", (email,))
-                cur.execute(f"INSERT INTO account_reset_codes (email, code_hash, expires_at, attempts) "
-                            f"VALUES ({PH},{PH},{PH},0)", (email, generate_password_hash(code), expires))
-                conn.commit()
-            finally:
-                conn.close()
-        _send_account_mail(email, "[ABダイエット] パスワード再設定の確認コード",
-                           "ABダイエットのパスワード再設定の確認コードです。\n\n"
-                           f"確認コード：{code}\n\n"
-                           f"アプリの画面にこの6桁を入力し、新しいパスワードを決めてください（{ACCOUNT_RESET_TTL_MIN}分間有効）。\n"
-                           "お心当たりが無い場合は、このメールは破棄してください（パスワードは変わりません）。")
-    except Exception as e:
-        app.logger.error("account reset mail failed: %s", type(e).__name__)
-        return jsonify({"error": "確認コードのメールを送れませんでした。お手数ですがリオールジムのスタッフにお問い合わせください。"}), 503
     return jsonify(ok_msg)
 
 
-@app.route("/api/account/password-reset/confirm", methods=["POST"])
-def api_account_reset_confirm():
-    """確認コードを確かめて新しいパスワードにし、そのままログインする。"""
+def _login_response(uid):
+    try:
+        token = _device_token_for(uid)
+    except Exception as e:
+        app.logger.error("account token failed: %s", type(e).__name__)
+        token = None
+    try:
+        gym = _is_gym_member(uid)
+    except Exception:
+        gym = False
+    return jsonify({"ok": True, "user_id": uid, "token": token, "gym": gym, "profile": _profile_brief(uid)})
+
+
+@app.route("/api/account/verify", methods=["POST"])
+def api_account_verify():
+    """メールに届いたコードを確かめる。登録済みのアドレスならその記録へログイン、初めてならこの端末の記録で登録する。"""
     data = request.get_json(silent=True) or {}
+    uid = (data.get("user_id") or "").strip()
     email = _norm_email(data.get("email"))
     code = str(data.get("code") or "").strip()
-    pw = str(data.get("password") or "")
-    problem = _password_problem(pw)
-    if problem:
-        return jsonify({"error": problem}), 400
+    ip = _client_ip()
+    if _login_locked(ip):
+        return jsonify({"error": "コードの入力ミスが続いたため、しばらくお待ちください（約15分）。"}), 429
+    if not _email_key():
+        return jsonify({"error": "現在メールアドレスでのログインを準備中です。しばらくお待ちください。"}), 503
     bad = jsonify({"error": "確認コードが違うか、期限が切れています。もう一度コードを送ってください。"}), 400
     try:
+        eh = _email_hash(email)
         with _db_lock:
             conn = _get_conn()
             try:
                 cur = conn.cursor()
-                cur.execute(f"SELECT code_hash, expires_at, attempts FROM account_reset_codes WHERE email={PH}", (email,))
+                cur.execute(f"SELECT code_hash, expires_at, attempts FROM email_login_codes WHERE email_hash={PH}", (eh,))
                 row = cur.fetchone()
-                if not row or row[1] < datetime.datetime.now(JST).isoformat() or int(row[2]) >= ACCOUNT_RESET_MAX_ATTEMPTS:
+                if not row or row[1] < datetime.datetime.now(JST).isoformat() or int(row[2]) >= ACCOUNT_CODE_MAX_ATTEMPTS:
+                    _login_fail(ip)
                     return bad
                 if not _code_ok(code, row[0]):
-                    cur.execute(f"UPDATE account_reset_codes SET attempts=attempts+1 WHERE email={PH}", (email,))
+                    cur.execute(f"UPDATE email_login_codes SET attempts=attempts+1 WHERE email_hash={PH}", (eh,))
                     conn.commit()
+                    _login_fail(ip)
                     return bad
-                ts = datetime.datetime.now(JST).isoformat()
-                cur.execute(f"UPDATE accounts SET password_hash={PH}, updated_at={PH} WHERE email={PH}",
-                            (generate_password_hash(pw), ts, email))
-                cur.execute(f"DELETE FROM account_reset_codes WHERE email={PH}", (email,))
+            finally:
+                conn.close()
+        # コードは、ログイン・登録が成り立つと決まってから消す（合言葉の入力を求められた人が、同じコードでやり直せるように）
+        ts = datetime.datetime.now(JST).isoformat()
+        acc = _account_by_hash(eh)
+        if acc:
+            target = acc["user_id"]
+        else:
+            # 初めてのアドレス：この端末の記録に結びつける（その記録の持ち主の端末だけ）
+            if not ACCOUNT_UI_ENABLED:
+                return jsonify({"error": "メールアドレスの登録は現在受け付けていません。"}), 403
+            if not uid:
+                return jsonify({"error": "端末を識別できませんでした。アプリを開き直してください。"}), 400
+            if not _owns_uid(uid, request.headers.get("X-Device-Token", "")):
+                if _member_gate_active():
+                    return jsonify({"error": MEMBER_GATE_MESSAGE, "unlock_required": True}), 403
+                return jsonify({"error": "この端末では登録できません。お手数ですがリオールジムのスタッフにお問い合わせください。"}), 403
+            if _account_by_uid(uid):
+                return jsonify({"error": "この端末の記録は、別のメールアドレスで登録済みです。"
+                                         "登録したメールアドレスでログインしてください。"}), 409
+            target = uid
+        with _db_lock:
+            conn = _get_conn()
+            try:
+                cur = conn.cursor()
+                cur.execute(f"DELETE FROM email_login_codes WHERE email_hash={PH}", (eh,))
+                if not cur.rowcount:
+                    return bad          # 同時に送られた同じコードは1回だけ使える
+                if acc:
+                    cur.execute(f"UPDATE email_accounts SET last_login_at={PH} WHERE email_hash={PH}", (ts, eh))
+                else:
+                    cur.execute(f"INSERT INTO email_accounts (email_hash, user_id, created_at, last_login_at) "
+                                f"VALUES ({PH},{PH},{PH},{PH})", (eh, target, ts, ts))
                 conn.commit()
             finally:
                 conn.close()
-        acc = _account_by_email(email)
     except Exception as e:
-        app.logger.error("account reset confirm failed: %s", type(e).__name__)
-        return jsonify({"error": "時間をおいてもう一度お試しください。"}), 503
-    if not acc:
-        return bad
-    return _login_response(acc)
+        app.logger.error("account verify failed: %s", type(e).__name__)
+        return jsonify({"error": "ログインできませんでした。時間をおいてもう一度お試しください。"}), 503
+    # 成功しても、このIPの失敗の記録は消さない（自分のアカウントで成功を挟めばロックを避けられてしまうため）。
+    return _login_response(target)
+
+
+try:
+    _migrate_password_accounts()
+except Exception:
+    pass
 
 
 def _save_user_goal(uid, gender, goal):
@@ -7710,7 +7681,7 @@ def admin_member_gate():
             cur = conn.cursor()
             cur.execute("SELECT COUNT(*) FROM member_devices")
             devices = int(cur.fetchone()[0])
-            cur.execute("SELECT COUNT(*) FROM accounts")
+            cur.execute("SELECT COUNT(*) FROM email_accounts")
             accounts = int(cur.fetchone()[0])
         finally:
             conn.close()
@@ -9761,8 +9732,8 @@ def api_send_test_report():
 _BACKUP_TABLES = [
     "daily_b_count", "daily_weight", "daily_exercise", "daily_meals",
     "daily_diary", "user_profile", "staff_comments", "usage_log", "settings",
-    "accounts",   # メール・パスワード（ハッシュ）と記録の対応。無いと復元後にログインできない
-    "gym_members",   # リオールジム会員（無料）の登録。無いと復元後に会員が有料扱いになる
+    "email_accounts",   # メールのハッシュと記録の対応（アドレスそのものは入っていない）。無いと復元後にログインできない
+    "gym_roster",       # ジムのプランの契約者リスト（ハッシュだけ）。無いと復元後にジム会員が有料扱いになる
     "weight_removed",   # 管理画面で消した体重の入力ミス（無いと復元後に端末から送り直されて復活する）
 ]
 
@@ -9877,6 +9848,34 @@ def download_backup():
     )
 
 
+def _restore_legacy_accounts(cur, old):
+    """古いバックアップの accounts（平文のメール＋パスワード）を、メールのハッシュだけの email_accounts に直して入れる。
+    平文のアドレス・パスワードはDBに入れない。鍵が無ければ何も入れない（あとで移せないため、その旨を返す）。"""
+    if not isinstance(old, dict) or "columns" not in old:
+        return None
+    cols, rows = old["columns"], old.get("rows", [])
+    if not _email_key():
+        return {"rows_in_backup": len(rows), "inserted": 0,
+                "note": "EMAIL_HASH_KEY が未設定のため、メールアドレスの対応は戻していません"}
+    if "email" not in cols or "user_id" not in cols:
+        return None
+    ie, iu = cols.index("email"), cols.index("user_id")
+    ic = cols.index("created_at") if "created_at" in cols else None
+    inserted = 0
+    for row in rows:
+        try:
+            eh = _email_hash(row[ie])
+            cur.execute(f"SELECT 1 FROM email_accounts WHERE email_hash={PH} OR user_id={PH}", (eh, row[iu]))
+            if cur.fetchone():
+                continue
+            cur.execute(f"INSERT INTO email_accounts (email_hash, user_id, created_at, last_login_at) VALUES ({PH},{PH},{PH},NULL)",
+                        (eh, row[iu], (row[ic] if ic is not None else None) or datetime.datetime.now(JST).isoformat()))
+            inserted += 1
+        except Exception:
+            pass
+    return {"rows_in_backup": len(rows), "inserted": inserted}
+
+
 @app.route(f"{ADMIN_BASE}/restore", methods=["GET"])
 @_admin_required
 def restore_page():
@@ -9964,6 +9963,11 @@ def restore_backup():
                 except Exception:
                     pass
             result[tbl] = {"rows_in_backup": len(rows), "inserted": inserted}
+        # 2026-12-27 より前のバックアップには、平文のメールの accounts が入っている。平文のままは戻さず、
+        # メールのハッシュの形（email_accounts）に直して戻す（Codex 指摘 2026-12-27：戻さないとログインしても元の記録に戻れない）。
+        legacy = _restore_legacy_accounts(cur, (dump.get("tables") or {}).get("accounts"))
+        if legacy:
+            result["accounts→email_accounts"] = legacy
         conn.commit()
     finally:
         conn.close()
@@ -11433,200 +11437,144 @@ def _billing_blocked(uid):
 
 
 # ══════════════════════════════════════════════════════════════
-#  リオールジム会員は無料（オーナー指示 2026-11-28）
-#  「コードにしつつ、ニックネームと本名を登録させて、本名を見てリオールジムの会員ではない人をはじく」。
-#  ・会員はアプリで「ジム会員コード・本名・ニックネーム」を1回入れる → その記録(user_id)は無料（billing_state の "gym"）。
-#  ・オーナーは管理画面の一覧で本名を見て、会員でない人を「外す」（status=removed。外した人は同じ記録では登録し直せない）。
-#  ・コードは管理画面で変えられる（既定は今の合言葉）。変えても登録済みの人はそのまま。総当たりは合言葉と同じ回数制限。
-#  ・登録すると通行証も渡す（有料化後は合言葉が終わるため、ジム会員はアカウントが無くてもこれで使える）。
-#  ・受付は「管理画面でオン」か「有料化が始まった後」だけ。それまでは画面に出さない（会員への告知にならないように）。
-#  ・本名はスタッフの確認のためだけに使い、ほかの会員やレポート・AIには出さない。
+#  リオールジム会員は無料（ジムのプランの契約者リストと照合・オーナー指示 2026-12-27）
+#  「ハコモノのメールプランを契約されている方でないと、ジムの会員ではない」「月に1回程度、ジムのプランを契約している人の
+#  名前とメールアドレスを Excel で送るので、それに含まれている人は無料に。それ以外の人を有料会員の対象に」。
+#  ・オーナーが管理画面で Excel（.xlsx）か CSV を取り込む。読むのはメールアドレスの形をしたセルだけで、
+#    アカウントと同じ鍵のハッシュにして gym_roster に入れる。名前の列・ファイルそのものは保存しない・ログに出さない。
+#  ・取り込むたびにリストを丸ごと置き換える（外れた人は有料の対象になる）。アドレスが1件も読めないファイルでは置き換えない。
+#  ・ジム会員＝その記録のアカウント（メールのハッシュ）がリストにある人（billing_state の "gym"）。
+#  ・管理画面にはアドレスを出さない（持っていない）。出すのはニックネーム・登録日・照合できたか。
 # ══════════════════════════════════════════════════════════════
-GYM_CODE_KEY        = "gym_member_code"
-GYM_SIGNUP_OPEN_KEY = "gym_signup_open"
-GYM_NAME_MAX        = 30
-
-
-def _gym_code():
-    try:
-        v = (_get_setting(GYM_CODE_KEY, "") or "").strip()
-    except Exception:
-        v = ""
-    return v or _member_password()
-
-
-def _gym_signup_open():
-    return _setting_on(GYM_SIGNUP_OPEN_KEY) or _billing_active()
-
-
-def _gym_signup_open_safe():
-    try:
-        return _gym_signup_open()
-    except Exception:
-        return False
-
-
-def _gym_row(uid):
-    uid = (uid or "").strip()
-    if not uid:
-        return None
-    conn = _get_conn()
-    try:
-        cur = conn.cursor()
-        cur.execute(f"SELECT real_name, nickname, status, created_at FROM gym_members WHERE user_id={PH}", (uid,))
-        r = cur.fetchone()
-    finally:
-        conn.close()
-    return {"real_name": r[0], "nickname": r[1], "status": r[2], "created_at": r[3]} if r else None
+GYM_ROSTER_META_KEY = "gym-roster-meta"
+GYM_ROSTER_MAX_BYTES = 5 * 1024 * 1024
+# セルの文字を区切る記号（空白・カンマ・セミコロン・コロン・かっこ・読点など）。アドレスの一部を切り出して
+# 別人のアドレスにしないよう、区切った「ひとかたまり」全体がアドレスのときだけ取る（Codex 指摘 2026-12-27）。
+_ROSTER_SPLIT_RE = re.compile(r"[\s,;:<>()\[\]{}\"「」『』【】、，；。]+")
+_ROSTER_ASCII_RE = re.compile(r"^[\x21-\x7e]+$")
 
 
 def _is_gym_member(uid):
-    """オーナーが外していないジム会員か。DBが読めなければ例外（呼ぶ側が方針を決める）。"""
-    row = _gym_row(uid)
-    return bool(row and row["status"] == "active")
+    """その記録のアカウントが、ジムのプランの契約者リストにあるか。DBが読めなければ例外（呼ぶ側が方針を決める）。"""
+    uid = (uid or "").strip()
+    if not uid:
+        return False
+    conn = _get_conn()
+    try:
+        cur = conn.cursor()
+        cur.execute(f"SELECT 1 FROM email_accounts a JOIN gym_roster g ON g.email_hash = a.email_hash "
+                    f"WHERE a.user_id={PH}", (uid,))
+        return bool(cur.fetchone())
+    finally:
+        conn.close()
 
 
 def _gym_info_safe(uid):
-    """画面に渡すジム会員の状況（表示用）。判定できないときは「受付なし・会員でない」。
-    /api/billing/status は持ち主の確認をしないので、名前（本名・ニックネーム）は入れない（Codex 指摘 2026-11-28）。"""
+    """画面に渡すジム会員の状況（表示用）。判定できないときは「会員でない」。"""
     try:
-        row = _gym_row(uid)
-        return {
-            "open": _gym_signup_open(),
-            "member": bool(row and row["status"] == "active"),
-            "removed": bool(row and row["status"] == "removed"),
-        }
+        return {"member": _is_gym_member(uid)}
     except Exception as e:
-        app.logger.warning("gym member check failed: %s", e)
-        return {"open": False, "member": False, "removed": False}
+        app.logger.warning("gym member check failed: %s", type(e).__name__)
+        return {"member": False}
 
 
-def _norm_code(v):
-    """コードの比較用。全角・半角をそろえ、バイト列にする（compare_digest は非ASCIIの文字列を比べられない）。"""
-    return unicodedata.normalize("NFKC", str(v or "")).strip().encode("utf-8")
+def _roster_emails(filename, raw):
+    """Excel（.xlsx）か CSV から、メールアドレスの形をした文字列だけを集める（重複は1つに）。"""
+    texts = []
+    name = (filename or "").lower()
+    if name.endswith(".xlsx") or raw[:2] == b"PK":
+        import openpyxl
+        wb = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+        try:
+            for ws in wb.worksheets:
+                for row in ws.iter_rows(values_only=True):
+                    texts.extend(str(v) for v in row if v is not None)
+        finally:
+            wb.close()
+    else:
+        for enc in ("utf-8-sig", "cp932"):
+            try:
+                texts.append(raw.decode(enc))
+                break
+            except UnicodeDecodeError:
+                continue
+    found = set()
+    for t in texts:
+        for tok in _ROSTER_SPLIT_RE.split(unicodedata.normalize("NFKC", t)):
+            tok = tok.strip().strip(".")
+            if tok.lower().startswith("mailto:"):
+                tok = tok[7:]
+            e = _norm_email(tok)
+            # 日本語の文字がくっついたかたまり（例：「メールjiro@…」）は、どこからがアドレスか分からないので取らない
+            if "@" in e and _ROSTER_ASCII_RE.match(e) and _valid_email(e):
+                found.add(e)
+    return found
 
 
-def _clean_name(v):
-    return re.sub(r"\s+", " ", str(v or "")).strip()[:GYM_NAME_MAX]
-
-
-@app.route("/api/gym/register", methods=["POST"])
-def api_gym_register():
-    """リオールジム会員として登録する（コード＋本名＋ニックネーム）。成功すると通行証を返す。"""
-    data = request.get_json(silent=True) or {}
-    uid = (data.get("user_id") or "").strip()
-    token = (request.headers.get("X-Device-Token") or data.get("token") or "").strip()
-    code = str(data.get("code") or "").strip()
-    real_name = _clean_name(data.get("real_name"))
-    nickname = _clean_name(data.get("nickname"))
-    ip = _client_ip()
-
-    # 受付の条件は画面確認（preview）でも同じ。クライアントの指定で受付前に登録できないように（Codex 指摘 2026-11-28）
-    if not _gym_signup_open_safe():
-        return jsonify({"error": "現在は受け付けていません。"}), 403
-    locked = _unlock_locked_for(ip)
-    if locked > 0:
-        return jsonify({"error": f"入力を{MEMBER_UNLOCK_MAX_FAILS}回間違えたため、しばらく入力できません。"
-                                 f"約{max(1, locked // 60)}分後にもう一度お試しください。", "locked_sec": locked}), 429
-    if not uid:
-        return jsonify({"error": "端末を識別できませんでした。アプリを開き直してください。"}), 400
-    if not real_name or not nickname:
-        return jsonify({"error": "本名とニックネームを入力してください。"}), 400
-    if not code or not secrets.compare_digest(_norm_code(code), _norm_code(_gym_code())):
-        _record_unlock_fail(ip)
-        left = max(0, MEMBER_UNLOCK_MAX_FAILS - len(_unlock_fails.get(ip, [])))
-        return jsonify({"error": "ジム会員コードが違います。ジムのスタッフにご確認ください。", "attempts_left": left}), 401
-    _clear_unlock_fails(ip)
-
+def _gym_roster_meta():
     try:
-        # 通行証のある記録は、その持ち主の端末だけ（他人の記録をジム会員にしない）
-        saved = _device_token(uid)
-        if saved and not (token and secrets.compare_digest(saved, token)):
-            return jsonify({"error": "この端末からは登録できません。アプリを開き直してください。"}), 403
-        row = _gym_row(uid)
-        if row and row["status"] == "removed":
-            return jsonify({"error": "登録できませんでした。ジムのスタッフにお問い合わせください。", "removed": True}), 403
+        raw = _get_setting(GYM_ROSTER_META_KEY, "")
+        return json.loads(raw) if raw else {}
+    except Exception:
+        return {}
+
+
+@app.route("/api/admin/gym-roster", methods=["GET", "POST"])
+@_admin_required
+def admin_gym_roster():
+    """【管理者専用】GET＝取り込んだリストの件数と、登録済みのアカウントの照合状況（アドレスは出さない）。
+    POST（ファイル）＝ジムのプランの契約者リストを取り込み、丸ごと置き換える。"""
+    if request.method == "POST":
+        if not _email_key():
+            return jsonify({"error": "先に Render の環境変数 EMAIL_HASH_KEY を設定してください。"}), 503
+        f = request.files.get("file")
+        if not f:
+            return jsonify({"error": "ファイルを選んでください。"}), 400
+        raw = f.read(GYM_ROSTER_MAX_BYTES + 1)
+        if len(raw) > GYM_ROSTER_MAX_BYTES:
+            return jsonify({"error": "ファイルが大きすぎます（5MBまで）。"}), 400
+        try:
+            emails = _roster_emails(f.filename, raw)
+        except Exception as e:
+            app.logger.warning("gym roster parse failed: %s", type(e).__name__)
+            return jsonify({"error": "ファイルを読めませんでした。Excel（.xlsx）か CSV で保存し直してください。"}), 400
+        if not emails:
+            return jsonify({"error": "メールアドレスが1件も見つかりませんでした（リストは変えていません）。"}), 400
+        hashes = sorted({_email_hash(e) for e in emails})
         ts = datetime.datetime.now(JST).isoformat()
         with _db_lock:
             conn = _get_conn()
             try:
                 cur = conn.cursor()
-                if row:
-                    cur.execute(f"UPDATE gym_members SET real_name={PH}, nickname={PH}, updated_at={PH} WHERE user_id={PH}",
-                                (real_name, nickname, ts, uid))
-                else:
-                    cur.execute(f"INSERT INTO gym_members (user_id, real_name, nickname, status, created_at, updated_at) "
-                                f"VALUES ({PH},{PH},{PH},'active',{PH},{PH})", (uid, real_name, nickname, ts, ts))
+                cur.execute("DELETE FROM gym_roster")
+                for h in hashes:
+                    cur.execute(f"INSERT INTO gym_roster (email_hash, imported_at) VALUES ({PH},{PH})", (h, ts))
                 conn.commit()
             finally:
                 conn.close()
-        # アプリの表示名はニックネーム（管理画面・レポートもこちらを出す。本名は出さない）
-        _save_display_name(uid, nickname)
-        new_token = _device_token_for(uid)
-    except Exception as e:
-        app.logger.error("gym register failed: %s", type(e).__name__)
-        return jsonify({"error": "登録に失敗しました。時間をおいてお試しください。"}), 503
-    return jsonify({"ok": True, "token": new_token, "nickname": nickname})
-
-
-@app.route("/api/admin/gym-members")
-@_admin_required
-def admin_gym_members():
-    """【管理者専用】ジム会員として登録した人の一覧（本名つき）と受付の設定。"""
+        _set_setting(GYM_ROSTER_META_KEY, json.dumps({"count": len(hashes), "imported_at": ts}))
     conn = _get_conn()
     try:
         cur = conn.cursor()
-        cur.execute("SELECT g.user_id, g.real_name, g.nickname, g.status, g.created_at, p.display_name "
-                    "FROM gym_members g LEFT JOIN user_profile p ON p.user_id = g.user_id "
-                    "ORDER BY g.created_at DESC")
+        cur.execute("SELECT a.user_id, a.created_at, a.last_login_at, p.display_name, "
+                    "CASE WHEN g.email_hash IS NULL THEN 0 ELSE 1 END "
+                    "FROM email_accounts a LEFT JOIN gym_roster g ON g.email_hash = a.email_hash "
+                    "LEFT JOIN user_profile p ON p.user_id = a.user_id ORDER BY a.created_at DESC")
         rows = cur.fetchall()
     finally:
         conn.close()
-    members = [{"user_id": r[0], "real_name": r[1], "nickname": r[2], "status": r[3],
-                "created_at": r[4], "display_name": r[5]} for r in rows]
+    accounts = [{"name": r[3] or f"会員{str(r[0])[:4]}", "created_at": r[1], "last_login_at": r[2],
+                 "gym": bool(r[4])} for r in rows]
+    meta = _gym_roster_meta()
     return jsonify({
-        "signup_open_setting": _setting_on(GYM_SIGNUP_OPEN_KEY),
-        "signup_open": _gym_signup_open_safe(),
-        "code": _gym_code(),
-        "members": members,
-        "active": sum(1 for x in members if x["status"] == "active"),
+        "key_ready": bool(_email_key()),
+        "account_ui_enabled": ACCOUNT_UI_ENABLED,
+        "roster_count": meta.get("count", 0),
+        "imported_at": meta.get("imported_at"),
+        "accounts": accounts,
+        "accounts_total": len(accounts),
+        "gym_matched": sum(1 for a in accounts if a["gym"]),
     })
-
-
-@app.route("/api/admin/gym-members/settings", methods=["POST"])
-@_admin_required
-def admin_gym_members_settings():
-    data = request.get_json(silent=True) or {}
-    if "signup_open" in data:
-        _set_setting(GYM_SIGNUP_OPEN_KEY, "1" if data.get("signup_open") else "0")
-    if "code" in data:
-        code = str(data.get("code") or "").strip()
-        if not (3 <= len(code) <= 20):
-            return jsonify({"error": "コードは3〜20文字にしてください。"}), 400
-        _set_setting(GYM_CODE_KEY, code)
-    return jsonify({"ok": True})
-
-
-@app.route("/api/admin/gym-members/<user_id>", methods=["POST"])
-@_admin_required
-def admin_gym_member_update(user_id):
-    """会員でない人を外す（removed）／間違えて外した人を戻す（active）。"""
-    status = (request.get_json(silent=True) or {}).get("status")
-    if status not in ("active", "removed"):
-        return jsonify({"error": "status は active か removed"}), 400
-    ts = datetime.datetime.now(JST).isoformat()
-    with _db_lock:
-        conn = _get_conn()
-        try:
-            cur = conn.cursor()
-            cur.execute(f"UPDATE gym_members SET status={PH}, updated_at={PH} WHERE user_id={PH}", (status, ts, user_id))
-            n = cur.rowcount
-            conn.commit()
-        finally:
-            conn.close()
-    if not n:
-        return jsonify({"error": "見つかりません"}), 404
-    return jsonify({"ok": True, "status": status})
 
 
 def _app_base_url():
@@ -11663,8 +11611,8 @@ def api_billing_checkout():
     except Exception:
         account = None
     if not account:
-        return jsonify({"error": "お申し込みの前に、メールアドレスとパスワードでアカウントを登録してください"
-                                 "（設定 → アカウント）。機種変更しても記録とお支払いが引き継がれます。",
+        return jsonify({"error": "お申し込みの前に、メールアドレスを登録してください"
+                                 "（設定 → 📧 メールアドレスで登録・ログイン）。機種変更しても記録とお支払いが引き継がれます。",
                         "account_required": True}), 403
 
     row = _billing_row(uid) or {}
@@ -11701,10 +11649,9 @@ def api_billing_checkout():
             "月額1,100円（税込）。毎月自動で更新されます。解約はアプリの設定からいつでもでき、"
             "解約後も支払済みの期間の終わりまでご利用いただけます。日割りでの返金はありません。")}},
     }
+    # メールアドレスはこちらで持たない（ハッシュだけ）。初回は Stripe の支払い画面で会員が入れる。
     if row.get("customer_id"):
         params["customer"] = row["customer_id"]
-    else:
-        params["customer_email"] = account["email"]
     try:
         session = _stripe_lib().checkout.Session.create(**params)
     except Exception as e:
@@ -11791,10 +11738,9 @@ def stripe_webhook():
     try:
         if etype == "checkout.session.completed":
             uid = _sub_get(obj, "client_reference_id") or _sub_get(_sub_get(obj, "metadata") or {}, "user_id")
-            details = _sub_get(obj, "customer_details") or {}
+            # 支払いのメールアドレスは Stripe が持つ。こちらには残さない（流出時の被害を小さくする・2026-12-27）
             _upsert_billing(uid, customer_id=_sub_get(obj, "customer"),
-                            subscription_id=_sub_get(obj, "subscription"),
-                            email=_sub_get(details, "email"))
+                            subscription_id=_sub_get(obj, "subscription"))
             sub_id = _sub_get(obj, "subscription")
             if sub_id:
                 _apply_subscription(stripe.Subscription.retrieve(sub_id), uid=uid)
@@ -11853,14 +11799,14 @@ def admin_billing():
     try:
         cur = conn.cursor()
         cur.execute("SELECT b.user_id, p.display_name, b.status, b.current_period_end, "
-                    "b.cancel_at_period_end, b.email FROM billing_accounts b "
+                    "b.cancel_at_period_end FROM billing_accounts b "
                     "LEFT JOIN user_profile p ON p.user_id = b.user_id "
                     "WHERE b.subscription_id IS NOT NULL ORDER BY b.updated_at DESC")
         rows = cur.fetchall()
     finally:
         conn.close()
     subs = [{"user_id": r[0], "name": r[1] or f"会員{r[0][:4]}", "status": r[2],
-             "current_period_end": r[3], "cancel_at_period_end": bool(r[4]), "email": r[5]} for r in rows]
+             "current_period_end": r[3], "cancel_at_period_end": bool(r[4])} for r in rows]
     return jsonify({
         "start_date": BILLING_START,
         "price_jpy": BILLING_PRICE_JPY,

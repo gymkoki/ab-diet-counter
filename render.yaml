@@ -26,3 +26,7 @@ services:
     envVars:
       - key: ANTHROPIC_API_KEY
         sync: false
+      # メールアドレスのハッシュに使う鍵（アカウント・ジム会員リスト。2026-12-27）。Render が作った値を使う。
+      # 【重要】一度決めたら変えないこと（変えると全員がログインし直しになり、ジム会員の照合も外れる）。
+      - key: EMAIL_HASH_KEY
+        generateValue: true
