@@ -236,6 +236,7 @@
     .copy-top3-btn img { width:44px; height:44px; border-radius:var(--radius-sm); object-fit:cover; flex-shrink:0; }
     .copy-top3-ic { width:44px; height:44px; border-radius:var(--radius-sm); background:var(--primary-soft); display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0; }
     .copy-top3-name { flex:1; min-width:0; font-size:17px; font-weight:700; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .copy-top3-cnt { font-size:13px; font-weight:700; color:var(--text-muted); flex-shrink:0; }
     .copy-top3-b { font-size:16px; font-weight:800; color:var(--b-color); font-variant-numeric:tabular-nums; flex-shrink:0; }
     .oil-btn:active { border-color:var(--primary); color:var(--primary); background:var(--primary-soft); }
     /* 「Bだけ追加」の選択欄(.oil-menu / .oil-opt / .btn-oil-save)は機能ごと廃止して削除した。
@@ -4223,20 +4224,82 @@ function topCopyMeals(n = 3) {
     .slice(0, n);
 }
 
+// ── 「いつもの」（オーナー指示 2026-11-17）：コピーご飯に登録していなくても、
+//    過去30日によく記録した食事（サーバーの /api/usual-meals）をワンタップで記録できるようにする。
+//    AI解析はしない（記録した時の解析結果をそのまま使う）。
+let _usualMeals = [];
+let _usualMealsLoaded = false;
+function usualMealKey(name) {
+  return String(name || '').normalize('NFKC').replace(/\s+/g, '');
+}
+function loadUsualMeals() {
+  if (_usualMealsLoaded) return;
+  _usualMealsLoaded = true;
+  fetch(`/api/usual-meals?user_id=${encodeURIComponent(USER_ID)}`)
+    .then(r => r.ok ? r.json() : { meals: [] })
+    .then(d => {
+      _usualMeals = Array.isArray(d && d.meals) ? d.meals : [];
+      MEALS.forEach(m => renderCopyTop3(m.id));
+    })
+    .catch(() => {});
+}
+
+// 上位3件：よく記録した食事（登録済みのコピーご飯と同じ料理なら、そちらを使う＝Bを手直ししていることがあるため）
+// → 足りなければ登録済みのコピーご飯の利用回数順で埋める。
+function topUsualEntries(n = 3) {
+  const copies = getCopyMeals();
+  const out = [], used = new Set();
+  _usualMeals.forEach((u, idx) => {
+    if (out.length >= n || !u || !u.result) return;
+    const cm = copies.find(c => usualMealKey(c.name) === u.key);
+    if (cm) { if (!used.has(cm.id)) { used.add(cm.id); out.push({ kind: 'copy', cm, count: u.count }); } }
+    else out.push({ kind: 'usual', idx, u });
+  });
+  topCopyMeals(copies.length).forEach(cm => {
+    if (out.length < n && !used.has(cm.id)) { used.add(cm.id); out.push({ kind: 'copy', cm }); }
+  });
+  return out;
+}
+
 function renderCopyTop3(mealId) {
   const el = document.getElementById(`copytop3-${mealId}`);
   if (!el) return;
-  const top = topCopyMeals(3);
+  loadUsualMeals();
+  const top = topUsualEntries(3);
   if (!top.length) { el.innerHTML = ''; el.style.display = 'none'; return; }
   el.style.display = '';
+  const btn = (onclick, img, name, b, count) => `
+      <button class="copy-top3-btn" onclick="${onclick}">
+        ${img ? `<img src="${img}" alt="">` : '<span class="copy-top3-ic">🍚</span>'}
+        <span class="copy-top3-name">${esc(name)}</span>
+        ${count ? `<span class="copy-top3-cnt">${count}回</span>` : ''}
+        <span class="copy-top3-b">B ${fmtCount(Number(b) || 0)}</span>
+      </button>`;
   el.innerHTML = `
-    <div class="copy-top3-hint">🍚 同じご飯はコピーが速いです</div>
-    ${top.map(cm => `
-      <button class="copy-top3-btn" onclick="quickAddCopyMeal('${mealId}','${cm.id}')">
-        ${cm.previewSrc ? `<img src="${cm.previewSrc}" alt="">` : '<span class="copy-top3-ic">🍚</span>'}
-        <span class="copy-top3-name">${esc(cm.name)}</span>
-        <span class="copy-top3-b">B ${fmtCount((cm.result && cm.result.total_b_count) || 0)}</span>
-      </button>`).join('')}`;
+    <div class="copy-top3-hint">🍚 いつもの ― 同じご飯はコピーが速いです</div>
+    ${top.map(e => e.kind === 'copy'
+      ? btn(`quickAddCopyMeal('${mealId}','${e.cm.id}')`, e.cm.previewSrc,
+            e.cm.name, e.cm.result && e.cm.result.total_b_count, e.count)
+      : btn(`quickAddUsualMeal('${mealId}',${e.idx})`, e.u.thumb,
+            e.u.name, e.u.result.total_b_count, e.u.count)).join('')}`;
+}
+
+// 「いつもの」（コピーご飯に未登録の食事）をワンタップで今日の記録に加える。AIは呼ばない。
+function quickAddUsualMeal(mealId, idx) {
+  const u = _usualMeals[idx];
+  if (!u || !u.result) return;
+  const result = JSON.parse(JSON.stringify(u.result));
+  delete result.clarify;
+  const item = { id: nextItemId(), file:null, previewSrc: u.thumb || null,
+                 loading:false, error:null, isCopy:true, result };
+  state[mealId].items.push(item);
+  renderStrip(mealId);
+  renderResults(mealId);
+  updateDailyTotal();
+  saveState();
+  logAction('copy');       // 「コピーご飯」の利用として数える（AIを使わない記録）
+  // 解析結果を残す前の古い記録から作った分は、タンパク質・野菜だけ名前から推定して補う
+  if (u.needs_nutrition) fillCopyMealNutrition({ id: null, name: u.name, result: u.result }, item, mealId);
 }
 
 // 上位3件のボタン：モーダルを開かずワンタップでその日の記録に追加する

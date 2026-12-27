@@ -1155,6 +1155,13 @@ def init_db():
             conn.commit()
         except Exception:
             conn.rollback()
+        # 既存DBへの列追加（オーナー指示 2026-11-17「いつもの」）：記録ごとの解析結果をまるごと残し、
+        # よく食べる食事をAI解析なしでワンタップ記録できるようにする（/api/usual-meals）。追加前の行は NULL。
+        try:
+            cur.execute("ALTER TABLE meal_album ADD COLUMN result TEXT")
+            conn.commit()
+        except Exception:
+            conn.rollback()
     finally:
         conn.close()
 
@@ -10308,6 +10315,62 @@ def _album_food_detail(res):
     return json.dumps(out, ensure_ascii=False) if out else None
 
 
+# 「いつもの」（オーナー指示 2026-11-17）：過去30日によく記録した食事の上位を、AI解析なしでワンタップ記録する。
+# 記録ごとの解析結果（result）をアルバムに残し、料理名が同じ記録をまとめて回数を数える。
+USUAL_MEALS_DAYS = 30
+USUAL_MEALS_TOP = 3
+USUAL_MEALS_MIN_COUNT = 2      # 1回だけの食事は「いつもの」とは言えない
+USUAL_RESULT_MAX_CHARS = 20000
+_USUAL_RESULT_DROP = ("clarify",)
+_USUAL_FOOD_DROP = ("qtyBase", "qtyFactor")
+
+
+def _album_result_json(res):
+    """記録1件の解析結果をJSON文字列にする（確認用の一時データは外す）。大きすぎる・食材が無ければ None。"""
+    try:
+        if not isinstance(res, dict) or not isinstance(res.get("foods"), list) or not res["foods"]:
+            return None
+        r = {k: v for k, v in res.items() if k not in _USUAL_RESULT_DROP}
+        r["foods"] = [{k: v for k, v in f.items() if k not in _USUAL_FOOD_DROP}
+                      for f in res["foods"] if isinstance(f, dict)]
+        s = json.dumps(r, ensure_ascii=False, default=str)
+        return s if len(s) <= USUAL_RESULT_MAX_CHARS else None
+    except Exception:
+        return None
+
+
+def _usual_meal_key(names):
+    import unicodedata
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", str(names or "")))
+
+
+def _usual_meal_result(foods, b, detail_raw, result_raw):
+    """アルバムの1行から記録に使う解析結果を作る。結果がまるごと残っていればそれを、
+    無ければ（導入前の行）食材の内訳か料理名から作り、タンパク質・野菜は端末で推定する（needs_nutrition）。"""
+    try:
+        r = json.loads(result_raw) if result_raw else None
+        if isinstance(r, dict) and isinstance(r.get("foods"), list) and r["foods"]:
+            return r, False
+    except Exception:
+        pass
+    b = float(b) if isinstance(b, (int, float)) and not isinstance(b, bool) else 0.0
+    rows = []
+    try:
+        det = json.loads(detail_raw) if detail_raw else None
+    except Exception:
+        det = None
+    if isinstance(det, list):
+        for d in det:
+            if isinstance(d, dict) and d.get("n"):
+                db = d.get("b") if isinstance(d.get("b"), (int, float)) else 0
+                rows.append({"name": d["n"], "category": d.get("c") or ("B" if db else "A"),
+                             "b_count": db, "kcal_per_serving": "", "amount": "", "reason": ""})
+    if not rows:
+        rows = [{"name": foods, "category": "B" if b else "A", "b_count": b,
+                 "kcal_per_serving": "", "amount": "", "reason": ""}]
+    return {"foods": rows, "total_b_count": b, "advice": ""}, True
+
+
 def _sync_meal_album(cur, uid, date, payload):
     """1日ぶんの食事payloadをアルバムへ反映する。
     ・新しい写真だけ縮小する（既にサムネがある記録は料理名・Bだけ更新）
@@ -10344,6 +10407,7 @@ def _sync_meal_album(cur, uid, date, payload):
             b = res.get("total_b_count")
             b = float(b) if isinstance(b, (int, float)) else None
             detail = _album_food_detail(res)
+            rjson = _album_result_json(res)
             try:
                 slot = _guess_meal_slot(item, res, date, key)
             except Exception:
@@ -10354,17 +10418,17 @@ def _sync_meal_album(cur, uid, date, payload):
                 thumb = _shrink_data_url(src, MEAL_ALBUM_THUMB_PX, MEAL_ALBUM_THUMB_Q)
             if iid in has_thumb:
                 if thumb:
-                    cur.execute(f"UPDATE meal_album SET slot={PH}, foods={PH}, b_count={PH}, detail={PH}, thumb={PH} "
+                    cur.execute(f"UPDATE meal_album SET slot={PH}, foods={PH}, b_count={PH}, detail={PH}, result={PH}, thumb={PH} "
                                 f"WHERE user_id={PH} AND date={PH} AND item_id={PH}",
-                                (slot, names[:300], b, detail, thumb, uid, date, iid))
+                                (slot, names[:300], b, detail, rjson, thumb, uid, date, iid))
                 else:
-                    cur.execute(f"UPDATE meal_album SET slot={PH}, foods={PH}, b_count={PH}, detail={PH} "
+                    cur.execute(f"UPDATE meal_album SET slot={PH}, foods={PH}, b_count={PH}, detail={PH}, result={PH} "
                                 f"WHERE user_id={PH} AND date={PH} AND item_id={PH}",
-                                (slot, names[:300], b, detail, uid, date, iid))
+                                (slot, names[:300], b, detail, rjson, uid, date, iid))
             else:
-                cur.execute(f"INSERT INTO meal_album (user_id, date, item_id, slot, thumb, foods, b_count, detail, created_at) "
-                            f"VALUES ({PH},{PH},{PH},{PH},{PH},{PH},{PH},{PH},{PH})",
-                            (uid, date, iid, slot, thumb, names[:300], b, detail, ts))
+                cur.execute(f"INSERT INTO meal_album (user_id, date, item_id, slot, thumb, foods, b_count, detail, result, created_at) "
+                            f"VALUES ({PH},{PH},{PH},{PH},{PH},{PH},{PH},{PH},{PH},{PH})",
+                            (uid, date, iid, slot, thumb, names[:300], b, detail, rjson, ts))
     for iid in set(has_thumb) - keep:
         cur.execute(f"DELETE FROM meal_album WHERE user_id={PH} AND date={PH} AND item_id={PH}",
                     (uid, date, iid))
@@ -10386,6 +10450,67 @@ def _save_meal_album(uid, date, payload):
                 conn.close()
     except Exception as e:
         print(f"[meal-album] skipped: {type(e).__name__}: {e}")
+
+
+@app.route("/api/usual-meals")
+def get_usual_meals():
+    """【会員本人用】「いつもの」：直近 USUAL_MEALS_DAYS 日によく記録した食事の上位 USUAL_MEALS_TOP 件。
+    料理名（食材名のつながり）が同じ記録をまとめて数え、いちばん新しい記録の解析結果を返す（AIは呼ばない）。
+    解析結果を残す前の日の明細（daily_meals に残っている直近の日）があれば先に取り込む。"""
+    uid = (request.args.get("user_id") or "").strip()
+    if not uid:
+        return jsonify({"meals": []})
+    since = (datetime.datetime.now(JST).date()
+             - datetime.timedelta(days=USUAL_MEALS_DAYS)).isoformat()
+    try:
+        conn = _get_conn()
+        try:
+            cur = conn.cursor()
+            cur.execute(f"SELECT DISTINCT date FROM meal_album WHERE user_id={PH} AND result IS NOT NULL", (uid,))
+            have = {r[0] for r in cur.fetchall()}
+            cur.execute(f"SELECT date, payload FROM daily_meals WHERE user_id={PH} AND date>={PH}", (uid, since))
+            missing = [(d, p) for d, p in cur.fetchall() if d not in have]
+        finally:
+            conn.close()
+        for d, p in missing:
+            _save_meal_album(uid, d, p)
+        conn = _get_conn()
+        try:
+            cur = conn.cursor()
+            cur.execute(f"SELECT date, item_id, thumb, foods, b_count, detail, result FROM meal_album "
+                        f"WHERE user_id={PH} AND date>={PH}", (uid, since))
+            rows = cur.fetchall()
+        finally:
+            conn.close()
+    except Exception as e:
+        print(f"[usual-meals] read failed: {type(e).__name__}: {e}")
+        return jsonify({"meals": []})
+
+    def order(r):
+        try:
+            return (r[0], int(r[1]))
+        except (TypeError, ValueError):
+            return (r[0], 0)
+    groups = {}
+    for r in sorted(rows, key=order):
+        key = _usual_meal_key(r[3])
+        if not key:
+            continue
+        g = groups.setdefault(key, {"count": 0, "latest": None, "thumb": None})
+        g["count"] += 1
+        g["latest"] = r                      # 並べ替え済みなので最後が最新
+        if r[2]:
+            g["thumb"] = r[2]
+    picked = sorted((g for g in groups.values() if g["count"] >= USUAL_MEALS_MIN_COUNT),
+                    key=lambda g: (g["count"], order(g["latest"])), reverse=True)[:USUAL_MEALS_TOP]
+    meals = []
+    for g in picked:
+        d, iid, _thumb, foods, b, detail, rjson = g["latest"]
+        result, needs = _usual_meal_result(foods, b, detail, rjson)
+        meals.append({"key": _usual_meal_key(foods), "name": str(foods)[:60], "count": g["count"],
+                      "b_count": result.get("total_b_count", b), "thumb": g["thumb"],
+                      "result": result, "needs_nutrition": needs})
+    return jsonify({"meals": meals, "days": USUAL_MEALS_DAYS})
 
 
 @app.route("/api/meal-album")
