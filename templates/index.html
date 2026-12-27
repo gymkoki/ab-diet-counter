@@ -1379,12 +1379,12 @@
     <h2>📧 メールアドレスで登録・ログイン</h2>
     <div id="account-registered" style="display:none">
       <p style="font-size:17px;line-height:1.7;margin-bottom:6px">✅ 登録済みです<span id="account-email-hint"></span></p>
-      <p id="account-gym" style="display:none;font-size:16px;line-height:1.6;margin:0 0 6px;color:#065F46;font-weight:700">🏋️ ジム会員として確認できました（無料）</p>
+      <p id="account-gym" style="display:none;font-size:16px;line-height:1.6;margin:0 0 6px;color:#065F46;font-weight:700">🏋️ ジム会員様として確認できました</p>
       <p style="font-size:16px;color:var(--text-muted);line-height:1.6;margin:0">機種変更したときは、新しいスマホで同じメールアドレスを入れると記録が戻ります。</p>
     </div>
     <div id="account-login-form">
       <p style="font-size:17px;color:var(--text-muted);line-height:1.6;margin-bottom:6px">メールアドレスを登録すると、機種変更しても<strong>記録をそのまま引き継げます</strong>。パスワードは要りません。</p>
-      <p style="font-size:15px;color:var(--text-muted);line-height:1.6;margin:0 0 6px">ジムのプランをご契約の方は、<strong>ジムに登録しているメールアドレス</strong>を入れてください（無料でご利用いただけます）。</p>
+      <p style="font-size:15px;color:var(--text-muted);line-height:1.6;margin:0 0 6px">ジム会員様は、<strong>ジムに登録しているメールアドレス</strong>を入れてください。今お使いのスマホの記録はそのまま残ります。</p>
       <label class="setting-label" for="acc-email">メールアドレス</label>
       <input class="setting-input" type="email" id="acc-email" autocomplete="email" inputmode="email" placeholder="例：name@example.com"
              onkeydown="if(event.key==='Enter')requestAccountCode()">
@@ -1398,6 +1398,8 @@
       </div>
     </div>
     <div id="account-status" style="display:none;text-align:center;margin-top:10px;font-size:17px;font-weight:700;line-height:1.6"></div>
+    <!-- オーナー指示 2026-12-27：ジム会員様でない方への当面のご案内（有料化を始めるときに見直す） -->
+    <p id="account-free-note" style="font-size:14px;color:var(--text-muted);line-height:1.7;margin:12px 0 0;padding:10px 12px;background:var(--bg);border-radius:10px">リオールジムの会員プラン契約をしていない方でも、当面の間は無料でご利用いただけます。年末年始にABダイエットの大改定を行っております。（奥松）</p>
   </div>
   {% endif %}
   <div class="setting-card">
@@ -2064,6 +2066,8 @@ async function loadAccountStatus() {
     if (form) form.style.display = ok ? 'none' : '';
     const gym = document.getElementById('account-gym');
     if (gym) gym.style.display = (d.registered && d.gym) ? '' : 'none';
+    const note = document.getElementById('account-free-note');
+    if (note) note.style.display = (d.registered && d.gym) ? 'none' : '';   // ジム会員様には出さない
     let hint = '';
     try { hint = localStorage.getItem(ACCOUNT_EMAIL_HINT_KEY) || ''; } catch (e) {}
     const em = document.getElementById('account-email-hint');
@@ -2122,7 +2126,7 @@ async function verifyAccountCode() {
       setTimeout(() => location.reload(), 1000);
       return;
     }
-    _setAccountStatus(d.gym ? '✅ 登録しました。ジム会員として確認できました（無料）。'
+    _setAccountStatus(d.gym ? '✅ 登録しました。ジム会員様として確認できました。'
                             : '✅ 登録しました。機種変更しても、このメールアドレスで記録を引き継げます。', false);
     const box = document.getElementById('acc-code-box');
     if (box) box.style.display = 'none';
@@ -3746,7 +3750,7 @@ function renderBillingCard() {
   const manage = document.getElementById('billing-card-manage');
   let html = '';
   if (st.state === 'gym') {
-    html = '🏋️ <b>リオールジム会員</b>のため、無料でご利用いただけます。';
+    html = '🏋️ <b>リオールジムのジム会員様</b>のため、無料でご利用いただけます。';
     if (st.gym_subscription && !st.cancel_at_period_end) {
       // 先に申し込んだ月額プランは自動では止まらない。請求が続かないよう解約を案内する
       html += '<br><span style="color:#B4460F;font-weight:700">⚠️ 月額プランのお支払いが続いています。'
