@@ -206,7 +206,7 @@ def test_steps_and_hooks():
     assert "はじめの3ステップ達成！" in h
     # 写真の解析・食事や運動の更新・体重の保存のたびに描き直す
     assert "if (action === 'photo') { try { markOnboardPhoto(); renderOnboarding();" in h
-    upd = h[h.index("renderMealPoints();      // こまめ記録ポイント"):][:120]
+    upd = h[h.index("renderMealPoints();      // こまめポイント"):][:120]
     assert "renderOnboarding();" in upd
     sw = h[h.index("function saveTodayWeight()"):]
     sw = sw[:sw.index("\n}\n")]

@@ -54,7 +54,7 @@ def test_three_choices_with_the_owners_wording(c):
     labels = [o["label"] for o in d["survey"]["options"]]
     assert len(labels) == 3
     assert any("AI解析" in l for l in labels) and any("体重とグラフ" in l for l in labels) \
-        and any("こまめ記録ポイント" in l for l in labels)
+        and any("こまめポイント" in l for l in labels)
     assert d["survey"]["question"] == "いちばん手放せない機能は？"
 
 
