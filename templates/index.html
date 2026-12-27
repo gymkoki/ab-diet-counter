@@ -40,18 +40,9 @@
     header.compact > * { display: none; }
     .header-title { font-size:18px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; padding-bottom: 10px; opacity: 0.95; }
 
-    /* ── Bカウント合計バー ── */
-    .daily-total-bar { display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.14); backdrop-filter: blur(4px); border-radius: 16px 16px 0 0; padding: 12px 18px; margin-top: 2px; }
-    .daily-total-left { display: flex; align-items: center; gap: 8px; }
-    .daily-total-icon { font-size: 18px; }
-    .daily-total-label { font-size:18px; font-weight: 700; letter-spacing: 0.01em; }
-    .daily-total-right { display: flex; align-items: baseline; gap: 7px; }
-    .daily-total-num { font-size: 42px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-    .daily-total-goal { font-size:17px; font-weight: 600; white-space: nowrap; opacity: 0.85; }
-    .daily-total-unit { font-size:18px; font-weight: 600; }
-
     /* ── 目標に対する進み具合の横棒（オーナー指示 2026-12-27） ── */
-    .goal-meters { background: rgba(255,255,255,0.14); padding: 2px 18px 12px; display: flex; flex-direction: column; gap: 9px; text-align: left; }
+    /* 今日のB合計もタンパク質・野菜と同じ形の1行＋横棒（オーナー指示 2026-12-27：大きな数字・絵文字は出さない） */
+    .goal-meters { background: rgba(255,255,255,0.14); backdrop-filter: blur(4px); border-radius: 16px 16px 0 0; margin-top: 2px; padding: 12px 18px 12px; display: flex; flex-direction: column; gap: 9px; text-align: left; }
     .goal-meter[hidden] { display: none; }
     .gm-head { display: flex; align-items: baseline; gap: 6px; font-size: 15px; font-weight: 700; }
     .gm-name { flex: 1; min-width: 0; white-space: nowrap; }
@@ -64,10 +55,6 @@
     .goal-meter.alert .gm-alert { display: inline-block; }
     .goal-meter.alert .gm-fill { background: #B91C1C; }
     .goal-meter.alert .gm-track { background: rgba(255,255,255,0.85); }
-    /* Bの目標は大きな数字の横に出すので、Bの棒の上の行は赤い知らせがあるときだけ */
-    #gm-b:not(.alert) .gm-head { display: none; }
-    #gm-b .gm-head { justify-content: flex-end; }
-    #gm-b .gm-name, #gm-b .gm-tgt { display: none; }
 
     /* ── タブバー ── */
     .tab-bar { display: flex; background: var(--surface); box-shadow: var(--shadow-sm); position: sticky; top: 0; z-index: 100; }
@@ -946,27 +933,17 @@
 <body data-past-meal-edit-days="{{ past_meal_edit_days | default(3) | int }}">
 
 <header>
-  <div class="daily-total-bar">
-    <div class="daily-total-left">
-      <span class="daily-total-icon">🍽️</span>
-      <span class="daily-total-label" id="daily-total-label">今日のB合計</span>
-    </div>
-    <div class="daily-total-right">
-      <span class="daily-total-num" id="daily-total-count">0</span>
-      <span class="daily-total-goal" id="daily-total-goal"></span>
-    </div>
-  </div>
   <div class="goal-meters" id="goal-meters">
-    <div class="goal-meter" id="gm-b" hidden>
-      <div class="gm-head"><span class="gm-name"></span><span class="gm-alert"></span><span class="gm-tgt"></span></div>
+    <div class="goal-meter" id="gm-b">
+      <div class="gm-head"><span class="gm-name"><span id="daily-total-label">今日のB合計</span> <span class="gm-val"><span id="daily-total-count">0</span>回</span></span><span class="gm-alert"></span><span class="gm-tgt" id="daily-total-goal"></span></div>
       <div class="gm-track"><div class="gm-zone"></div><div class="gm-fill"></div></div>
     </div>
     <div class="goal-meter" id="gm-protein" hidden>
-      <div class="gm-head"><span class="gm-name">🥩 タンパク質 <span class="gm-val"></span></span><span class="gm-alert"></span><span class="gm-tgt"></span></div>
+      <div class="gm-head"><span class="gm-name">タンパク質 <span class="gm-val"></span></span><span class="gm-alert"></span><span class="gm-tgt"></span></div>
       <div class="gm-track"><div class="gm-zone"></div><div class="gm-fill"></div></div>
     </div>
     <div class="goal-meter" id="gm-veg" hidden>
-      <div class="gm-head"><span class="gm-name">🥗 野菜 <span class="gm-val"></span></span><span class="gm-alert"></span><span class="gm-tgt"></span></div>
+      <div class="gm-head"><span class="gm-name">野菜 <span class="gm-val"></span></span><span class="gm-alert"></span><span class="gm-tgt"></span></div>
       <div class="gm-track"><div class="gm-zone"></div><div class="gm-fill"></div></div>
     </div>
   </div>
@@ -2875,9 +2852,6 @@ function updateDailyTotal() {
   }
 
   // 目標に対する進み具合を横棒で出し、多すぎ・少なすぎは赤で知らせる（オーナー指示 2026-12-27）
-  const gInline = document.getElementById('daily-total-goal');
-  const gTgt    = getGoalTarget(getProfile());
-  if (gInline) gInline.textContent = gTgt ? `/ 目標 B${gTgt.label}` : '';
   renderGoalMeters(net, proteinTotal, vegTotal, allItems.length);
 
   // 今日の3目標（Bカウント・タンパク質・野菜）を達成したら、
@@ -2947,14 +2921,17 @@ function renderGoalMeters(net, protein, veg, recordCount) {
   const tgt = getGoalTarget(getProfile());
   if (bEl) {
     if (tgt) {
-      bEl.querySelector('.gm-name').textContent = '';
       _paintGoalMeter('gm-b', {
         value: net, lo: tgt.min, hi: tgt.max,
         tgtText: `目標 B${tgt.label}`,
         alert: recordCount > 0 ? goalAlertKind('b', net, tgt, dayOver) : null,
       });
     } else {
-      bEl.hidden = true;
+      // 目標が決まっていない（性別・目標が未設定）ときは数字だけ
+      bEl.querySelector('.gm-track').style.display = 'none';
+      bEl.querySelector('.gm-tgt').textContent = '';
+      bEl.classList.remove('alert');
+      bEl.hidden = false;
     }
   }
   // タンパク質・野菜は、その日に記録が1件でもあれば出す
