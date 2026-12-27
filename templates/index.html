@@ -869,7 +869,6 @@
     .seg-row { display:flex; gap:8px; }
     .seg-btn { flex:1; padding:12px 6px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface); font-size:17px; font-weight:700; color:#5C564F; cursor:pointer; transition:all .15s; }
     .seg-btn.sel { border-color:var(--primary); background:var(--primary-soft); color:var(--primary-dark); box-shadow:0 0 0 1px var(--primary) inset; }
-    .gym-lb { display:block; font-size:14px; font-weight:700; color:#44403B; margin:10px 0 4px; }
     .goal-preview { margin-top:16px; padding:12px 14px; background:var(--primary-soft); border-radius:var(--radius-sm); font-size:17px; font-weight:700; color:var(--primary-dark); text-align:center; line-height:1.6; }
     .summary-row { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border); }
     .summary-row:last-child { border-bottom:none; }
@@ -1313,12 +1312,6 @@
 <!-- 設定ビュー -->
 <div id="view-settings" style="display:none;padding-bottom:80px">
   <!-- 有料化（2026-11-01〜）：ご利用プラン。課金が始まるまでは表示しない。 -->
-  <!-- リオールジム会員は無料（2026-11-28）：コード＋本名＋ニックネームで登録。受付が始まるまでは表示しない。 -->
-  <div class="setting-card" id="gym-card" style="display:none">
-    <h2>🏋️ リオールジム会員の方</h2>
-    <div id="gym-card-status" style="font-size:16px;line-height:1.8;color:#44403B;margin-bottom:12px"></div>
-    <button class="btn-save" id="gym-card-btn" style="display:none" onclick="openGymOverlay()">ジム会員として登録する（無料）</button>
-  </div>
   <div class="setting-card" id="billing-card" style="display:none">
     <h2>💳 ご利用プラン</h2>
     <div id="billing-card-status" style="font-size:16px;line-height:1.8;color:#44403B;margin-bottom:12px"></div>
@@ -1376,54 +1369,32 @@
       <button class="btn-save" id="copy-text-save-btn" onclick="saveCopyMealText()">🤖 この内容で登録する</button>
     </div>
   </div>
-  <!-- アカウント（メールアドレス＋パスワード。2026-11-10）：今の記録にメールとパスワードを結びつける。
-       記録は移さないので、登録しても履歴はそのまま。機種変更・別の端末ではログインで同じ記録に入れる。
-       オーナー指示 2026-11-15：会員に案内するまで画面に出さない（ACCOUNT_UI_ENABLED）。 -->
+  <!-- アカウント（メールアドレスだけ・パスワードなし。2026-12-27）：メールに届く6桁のコードでログイン。
+       初めてのアドレスなら今の記録に結びつく（記録は移さない）。機種変更・別の端末では同じアドレスで同じ記録に入れる。
+       メールアドレスはサーバーに元の形では残らない（ハッシュだけ）。オーナー指示 2026-11-15：会員に案内するまで画面に出さない。 -->
   {% if account_ui %}
   <div class="setting-card" id="account-card">
-    <h2>📧 アカウント（メールアドレス・パスワード）</h2>
+    <h2>📧 メールアドレスで登録・ログイン</h2>
     <div id="account-registered" style="display:none">
-      <p style="font-size:17px;line-height:1.7;margin-bottom:6px">✅ 登録済み：<b id="account-email"></b></p>
-      <p style="font-size:16px;color:var(--text-muted);line-height:1.6;margin:0">機種変更・別の端末では、下の「ログイン」から入ると記録をそのまま使えます。</p>
+      <p style="font-size:17px;line-height:1.7;margin-bottom:6px">✅ 登録済みです<span id="account-email-hint"></span></p>
+      <p id="account-gym" style="display:none;font-size:16px;line-height:1.6;margin:0 0 6px;color:#065F46;font-weight:700">🏋️ ジム会員として確認できました（無料）</p>
+      <p style="font-size:16px;color:var(--text-muted);line-height:1.6;margin:0">機種変更したときは、新しいスマホで同じメールアドレスを入れると記録が戻ります。</p>
     </div>
-    <div id="account-register-form">
-      <p style="font-size:17px;color:var(--text-muted);line-height:1.6;margin-bottom:6px">登録すると、機種変更しても<strong>記録をそのまま引き継げます</strong>。</p>
-      <label class="setting-label" for="acc-reg-email">メールアドレス</label>
-      <input class="setting-input" type="email" id="acc-reg-email" autocomplete="email" inputmode="email" placeholder="例：name@example.com">
-      <label class="setting-label" for="acc-reg-pw">パスワード（8文字以上）</label>
-      <input class="setting-input" type="password" id="acc-reg-pw" autocomplete="new-password" maxlength="128">
-      <label class="setting-label" for="acc-reg-pw2">パスワード（確認のためもう一度）</label>
-      <input class="setting-input" type="password" id="acc-reg-pw2" autocomplete="new-password" maxlength="128">
-      <button class="btn-save" id="acc-reg-btn" style="margin-top:12px" onclick="registerAccount()">確認コードを送って登録する</button>
-      <div id="acc-reg-code-box" style="display:none;margin-top:12px;border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--bg)">
+    <div id="account-login-form">
+      <p style="font-size:17px;color:var(--text-muted);line-height:1.6;margin-bottom:6px">メールアドレスを登録すると、機種変更しても<strong>記録をそのまま引き継げます</strong>。パスワードは要りません。</p>
+      <p style="font-size:15px;color:var(--text-muted);line-height:1.6;margin:0 0 6px">ジムのプランをご契約の方は、<strong>ジムに登録しているメールアドレス</strong>を入れてください（無料でご利用いただけます）。</p>
+      <label class="setting-label" for="acc-email">メールアドレス</label>
+      <input class="setting-input" type="email" id="acc-email" autocomplete="email" inputmode="email" placeholder="例：name@example.com"
+             onkeydown="if(event.key==='Enter')requestAccountCode()">
+      <button class="btn-save" id="acc-code-btn" style="margin-top:12px" onclick="requestAccountCode()">確認コードを送る</button>
+      <div id="acc-code-box" style="display:none;margin-top:12px;border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--bg)">
         <p style="font-size:15px;color:var(--text-muted);line-height:1.6;margin:0 0 8px">メールに届いた6桁のコードを入力してください（迷惑メールもご確認ください）。</p>
-        <label class="setting-label" for="acc-reg-code">確認コード（6桁）</label>
-        <input class="setting-input" type="text" id="acc-reg-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"
-               onkeydown="if(event.key==='Enter')confirmRegistration()">
-        <button class="btn-save" style="margin-top:12px" onclick="confirmRegistration()">登録を完了する</button>
+        <label class="setting-label" for="acc-code">確認コード（6桁）</label>
+        <input class="setting-input" type="text" id="acc-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"
+               onkeydown="if(event.key==='Enter')verifyAccountCode()">
+        <button class="btn-save" id="acc-verify-btn" style="margin-top:12px" onclick="verifyAccountCode()">ログインする</button>
       </div>
     </div>
-    <div style="border-top:1px solid var(--border);margin:18px 0 10px"></div>
-    <details id="account-login-box">
-      <summary style="font-size:17px;font-weight:700;cursor:pointer;padding:4px 0">🔑 機種変更・別の端末の方：ログイン</summary>
-      <p style="font-size:15px;color:var(--text-muted);line-height:1.6;margin:8px 0 0">登録したメールアドレスとパスワードで、この端末でも同じ記録を使えます。</p>
-      <label class="setting-label" for="acc-login-email">メールアドレス</label>
-      <input class="setting-input" type="email" id="acc-login-email" autocomplete="email" inputmode="email">
-      <label class="setting-label" for="acc-login-pw">パスワード</label>
-      <input class="setting-input" type="password" id="acc-login-pw" autocomplete="current-password" maxlength="128"
-             onkeydown="if(event.key==='Enter')loginAccount()">
-      <button class="btn-save" id="acc-login-btn" style="margin-top:12px;background:#6366F1" onclick="loginAccount()">ログインする</button>
-      <button type="button" onclick="togglePasswordReset()" style="display:block;margin:12px auto 0;background:none;border:none;color:var(--text-muted);font-size:15px;text-decoration:underline;cursor:pointer">パスワードを忘れた方はこちら</button>
-      <div id="account-reset-box" style="display:none;margin-top:10px;border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--bg)">
-        <p style="font-size:15px;color:var(--text-muted);line-height:1.6;margin:0 0 8px">上の欄にメールアドレスを入れて押すと、確認コードが届きます。</p>
-        <button class="btn-save" style="background:#6B7280" onclick="requestPasswordReset()">確認コードを送る</button>
-        <label class="setting-label" for="acc-reset-code">確認コード（6桁）</label>
-        <input class="setting-input" type="text" id="acc-reset-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
-        <label class="setting-label" for="acc-reset-pw">新しいパスワード（8文字以上）</label>
-        <input class="setting-input" type="password" id="acc-reset-pw" autocomplete="new-password" maxlength="128">
-        <button class="btn-save" style="margin-top:12px" onclick="confirmPasswordReset()">新しいパスワードにしてログイン</button>
-      </div>
-    </details>
     <div id="account-status" style="display:none;text-align:center;margin-top:10px;font-size:17px;font-weight:700;line-height:1.6"></div>
   </div>
   {% endif %}
@@ -1562,7 +1533,7 @@
             style="width:100%;margin-top:14px;padding:14px;border-radius:14px;border:none;background:#FF6B35;color:white;font-size:18px;font-weight:700;cursor:pointer">認証する</button>
     {% if account_ui %}
     <button type="button" onclick="openAccountLoginFromGate()"
-            style="width:100%;margin-top:10px;padding:12px;border-radius:14px;border:1.5px solid #6366F1;background:white;color:#4F46E5;font-size:16px;font-weight:700;cursor:pointer">📧 アカウントをお持ちの方はログイン</button>
+            style="width:100%;margin-top:10px;padding:12px;border-radius:14px;border:1.5px solid #6366F1;background:white;color:#4F46E5;font-size:16px;font-weight:700;cursor:pointer">📧 メールアドレスを登録済みの方はログイン</button>
     {% endif %}
     <div style="margin-top:14px;font-size:14px;color:#85807A;line-height:1.7">
       パスワードが分からない場合は、リオールジムのスタッフまでお問い合わせください。
@@ -1600,30 +1571,7 @@
     <div id="billing-error" style="display:none;flex-shrink:0;margin-top:8px;font-size:14px;color:#DC2626;line-height:1.6"></div>
     <button id="billing-start-btn" onclick="startBillingCheckout()" disabled
             style="flex-shrink:0;width:100%;margin-top:12px;padding:14px;border-radius:14px;border:none;background:#FF6B35;color:white;font-size:18px;font-weight:700;cursor:pointer;opacity:0.45">申し込む（お支払いページへ）</button>
-    <button id="billing-gym-btn" onclick="closeBillingOverlay();openGymOverlay()" style="display:none;flex-shrink:0;width:100%;margin-top:8px;padding:12px;border-radius:14px;border:2px solid #FF6B35;background:white;color:#EE5520;font-size:16px;font-weight:800;cursor:pointer">🏋️ リオールジム会員の方はこちら（無料）</button>
     <button id="billing-later-btn" onclick="closeBillingOverlay()" style="display:none;flex-shrink:0;width:100%;margin-top:8px;padding:10px;border-radius:14px;border:none;background:transparent;color:#85807A;font-size:16px;font-weight:700;cursor:pointer">閉じる</button>
-  </div>
-</div>
-
-<!-- リオールジム会員の登録（2026-11-28）：ジム会員コード・本名・ニックネーム -->
-<div id="gym-overlay" style="display:none;position:fixed;inset:0;z-index:890;background:rgba(23,19,16,0.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:20px">
-  <div class="modal-card has-scroll" style="background:white;border-radius:20px;padding:24px 22px;width:100%;max-width:360px;box-shadow:0 24px 48px rgba(0,0,0,0.22)">
-   <div class="modal-scroll">
-    <div style="font-size:15px;font-weight:700;color:#FF6B35;letter-spacing:0.14em;margin-bottom:8px">REALL GYM</div>
-    <div style="font-size:18px;font-weight:800;margin-bottom:8px">リオールジム会員の登録（無料）</div>
-    <div style="font-size:15px;line-height:1.8;color:#44403B;margin-bottom:12px">リオールジムの会員の方は、無料でご利用いただけます。ジムからお知らせしたコードを入れてください。</div>
-    <label class="gym-lb">ジム会員コード</label>
-    <input class="setting-input" id="gym-code-input" inputmode="numeric" autocomplete="one-time-code" placeholder="ジムからお知らせしたコード">
-    <label class="gym-lb">本名（フルネーム）</label>
-    <input class="setting-input" id="gym-real-name" autocomplete="name" maxlength="30" placeholder="例：山田 花子">
-    <label class="gym-lb">ニックネーム（アプリに表示する名前）</label>
-    <input class="setting-input" id="gym-nickname" autocomplete="nickname" maxlength="30" placeholder="例：はなこ">
-    <div style="margin-top:10px;font-size:13px;color:#85807A;line-height:1.7">本名は、ジムのスタッフが会員の方かどうかを確かめるためだけに使い、ほかの会員には表示されません。会員の方でないことが分かった場合は、無料の対象から外れます。</div>
-   </div>
-    <div id="gym-error" style="display:none;flex-shrink:0;margin-top:8px;font-size:14px;color:#DC2626;line-height:1.6"></div>
-    <button id="gym-submit-btn" onclick="submitGymRegister()" style="flex-shrink:0;width:100%;margin-top:12px;padding:14px;border-radius:14px;border:none;background:#FF6B35;color:white;font-size:18px;font-weight:700;cursor:pointer">登録する</button>
-    <button id="gym-account-btn" onclick="closeGymOverlay();_openAccountCard()" style="display:none;flex-shrink:0;width:100%;margin-top:8px;padding:10px;border-radius:14px;border:none;background:transparent;color:#85807A;font-size:15px;font-weight:700;cursor:pointer">ジム会員ではない方はこちら</button>
-    <button id="gym-close-btn" onclick="closeGymOverlay()" style="flex-shrink:0;width:100%;margin-top:4px;padding:10px;border-radius:14px;border:none;background:transparent;color:#85807A;font-size:16px;font-weight:700;cursor:pointer">閉じる</button>
   </div>
 </div>
 
@@ -2078,17 +2026,26 @@ async function checkUnderRecording() {
 }
 
 // ═══════════════════════════════════════════
-//  アカウント（メールアドレス＋パスワード）2026-11-10
-//  登録＝今の端末の記録（USER_ID）にメールとパスワードを結びつけるだけ。記録は動かさない。
-//  ログイン＝その記録へこの端末を切り替える（連携コードと同じ adoptLinkedAccount を使う）。
+//  アカウント（メールアドレスだけ・パスワードなし）2026-12-27
+//  メールに届く6桁のコードでログインする。初めてのアドレスなら、今の端末の記録（USER_ID）に結びつける（記録は動かさない）。
+//  登録済みのアドレスなら、その記録へこの端末を切り替える（連携コードと同じ adoptLinkedAccount を使う）。
 //  ログインで受け取った通行証を保存するので、合言葉の入力は要らない。
+//  メールアドレスはサーバーに元の形で残らないので、画面に出す伏せ字はこの端末にだけ覚えておく。
 // ═══════════════════════════════════════════
+const ACCOUNT_EMAIL_HINT_KEY = 'ab-diet-account-email-hint';
+
 function _setAccountStatus(msg, isError) {
   const el = document.getElementById('account-status');
   if (!el) return;
   el.style.display = msg ? '' : 'none';
   el.style.color = isError ? '#DC2626' : 'var(--primary-dark)';
   el.textContent = msg || '';
+}
+
+function _maskEmail(email) {
+  const m = String(email || '').match(/^([^@]*)@(.+)$/);
+  if (!m) return '';
+  return m[1].slice(0, 2) + '*'.repeat(Math.max(2, m[1].length - 2)) + '@' + m[2];
 }
 
 async function loadAccountStatus() {
@@ -2098,37 +2055,35 @@ async function loadAccountStatus() {
     if (!r.ok) return;
     const d = await r.json();
     const reg = document.getElementById('account-registered');
-    const form = document.getElementById('account-register-form');
+    const form = document.getElementById('account-login-form');
     if (reg) reg.style.display = d.registered ? '' : 'none';
     if (form) form.style.display = d.registered ? 'none' : '';
-    const em = document.getElementById('account-email');
-    if (em) em.textContent = d.email || '';
+    const gym = document.getElementById('account-gym');
+    if (gym) gym.style.display = (d.registered && d.gym) ? '' : 'none';
+    let hint = '';
+    try { hint = localStorage.getItem(ACCOUNT_EMAIL_HINT_KEY) || ''; } catch (e) {}
+    const em = document.getElementById('account-email-hint');
+    if (em) em.textContent = (d.registered && hint) ? `（${hint}）` : '';
   } catch (e) { /* 読めなくても他の設定は使える */ }
 }
 
-async function registerAccount() {
-  const email = (document.getElementById('acc-reg-email').value || '').trim();
-  const pw = document.getElementById('acc-reg-pw').value || '';
-  const pw2 = document.getElementById('acc-reg-pw2').value || '';
+async function requestAccountCode() {
+  const email = (document.getElementById('acc-email').value || '').trim();
   if (!email) { _setAccountStatus('メールアドレスを入力してください', true); return; }
-  if (pw.length < 8) { _setAccountStatus('パスワードは8文字以上にしてください', true); return; }
-  if (pw !== pw2) { _setAccountStatus('確認のパスワードが一致しません', true); return; }
-  const btn = document.getElementById('acc-reg-btn');
+  const btn = document.getElementById('acc-code-btn');
   if (btn) btn.disabled = true;
-  _setAccountStatus('登録中…', false);
+  _setAccountStatus('送信中…', false);
   try {
-    const r = await fetch('/api/account/register', {
-      method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, memberHeaders()),
-      body: JSON.stringify({ user_id: USER_ID, email, password: pw }),
+    const r = await fetch('/api/account/code', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
     });
     const d = await r.json().catch(() => ({}));
-    if (d.unlock_required && _handledMemberGate(d)) { _setAccountStatus('', false); return; }
-    if (!r.ok) throw new Error(d.error || '登録に失敗しました');
-    // メールに届く確認コードで登録を仕上げる（本人のメールであることを確かめる）
-    const box = document.getElementById('acc-reg-code-box');
+    if (!r.ok) throw new Error(d.error || '送信できませんでした');
+    const box = document.getElementById('acc-code-box');
     if (box) box.style.display = '';
     _setAccountStatus(d.message || '確認コードをメールで送りました。', false);
-    const inp = document.getElementById('acc-reg-code');
+    const inp = document.getElementById('acc-code');
     if (inp) inp.focus();
   } catch (e) {
     _setAccountStatus(`❌ ${e.message || '通信エラーが発生しました'}`, true);
@@ -2137,134 +2092,64 @@ async function registerAccount() {
   }
 }
 
-async function confirmRegistration() {
-  const code = (document.getElementById('acc-reg-code').value || '').trim();
+async function verifyAccountCode() {
+  const email = (document.getElementById('acc-email').value || '').trim();
+  const code = (document.getElementById('acc-code').value || '').trim();
+  if (!email) { _setAccountStatus('メールアドレスを入力してください', true); return; }
   if (!/^\d{6}$/.test(code)) { _setAccountStatus('メールに届いた6桁の確認コードを入力してください', true); return; }
+  const btn = document.getElementById('acc-verify-btn');
+  if (btn) btn.disabled = true;
   _setAccountStatus('確認中…', false);
   try {
-    const r = await fetch('/api/account/register/confirm', {
+    const r = await fetch('/api/account/verify', {
       method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, memberHeaders()),
-      body: JSON.stringify({ user_id: USER_ID, code }),
+      body: JSON.stringify({ user_id: USER_ID, email, code }),
     });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || '登録できませんでした');
-    if (d.token) setMemberToken(d.token);
-    ['acc-reg-pw', 'acc-reg-pw2', 'acc-reg-code'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-    const box = document.getElementById('acc-reg-code-box');
-    if (box) box.style.display = 'none';
-    _setAccountStatus('✅ 登録しました。機種変更しても、このメールアドレスとパスワードで記録を引き継げます。', false);
-    loadAccountStatus();
-  } catch (e) {
-    _setAccountStatus(`❌ ${e.message || '通信エラーが発生しました'}`, true);
-  }
-}
-
-// 有料化後、アカウントが必要と言われたとき：設定のアカウントの欄へ案内する
-function openAccountRequired(msg) {
-  closeMemberGate();
-  // リオールジム会員はアカウントの代わりに「ジム会員の登録」で使える（2026-11-28）
-  if (_gymSignupOpen && !(_billingState && _billingState.gym && _billingState.gym.member)) {
-    openGymOverlay({ fromAccount: true });
-    return;
-  }
-  _openAccountCard(msg);
-}
-
-function _openAccountCard(msg) {
-  switchView('settings');
-  setTimeout(() => {
-    const card = document.getElementById('account-card');
-    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    _setAccountStatus(msg || 'ご利用には、メールアドレスとパスワードのアカウント登録（またはログイン）が必要です。', true);
-  }, 300);
-}
-
-// ログイン・パスワード再設定で受け取った記録へ、この端末を切り替える。
-async function _adoptAccountLogin(d) {
-  if (d.token) setMemberToken(d.token);
-  if (d.user_id && d.user_id !== USER_ID) await adoptLinkedAccount(d.user_id, d.profile || {});
-}
-
-async function _finishAccountLogin(d) {
-  await _adoptAccountLogin(d);
-  _setAccountStatus('✅ ログインしました！画面を再読み込みします…', false);
-  setTimeout(() => location.reload(), 1000);
-}
-
-async function loginAccount() {
-  const email = (document.getElementById('acc-login-email').value || '').trim();
-  const pw = document.getElementById('acc-login-pw').value || '';
-  if (!email || !pw) { _setAccountStatus('メールアドレスとパスワードを入力してください', true); return; }
-  const btn = document.getElementById('acc-login-btn');
-  if (btn) btn.disabled = true;
-  _setAccountStatus('ログイン中…', false);
-  try {
-    const r = await fetch('/api/account/login', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password: pw }),
-    });
-    const d = await r.json().catch(() => ({}));
+    if (d.unlock_required && _handledMemberGate(d)) { _setAccountStatus('', false); return; }
     if (!r.ok || !d.user_id) throw new Error(d.error || 'ログインできませんでした');
-    await _finishAccountLogin(d);
+    try { localStorage.setItem(ACCOUNT_EMAIL_HINT_KEY, _maskEmail(email)); } catch (e) {}
+    document.getElementById('acc-code').value = '';
+    if (d.token) setMemberToken(d.token);
+    if (d.user_id !== USER_ID) {
+      // 登録済みのアドレス（機種変更・別の端末）：その記録へこの端末を切り替える
+      await adoptLinkedAccount(d.user_id, d.profile || {});
+      _setAccountStatus('✅ ログインしました！画面を再読み込みします…', false);
+      setTimeout(() => location.reload(), 1000);
+      return;
+    }
+    _setAccountStatus(d.gym ? '✅ 登録しました。ジム会員として確認できました（無料）。'
+                            : '✅ 登録しました。機種変更しても、このメールアドレスで記録を引き継げます。', false);
+    const box = document.getElementById('acc-code-box');
+    if (box) box.style.display = 'none';
+    loadAccountStatus();
+    if (typeof checkBilling === 'function') checkBilling();
   } catch (e) {
     _setAccountStatus(`❌ ${e.message || '通信エラーが発生しました'}`, true);
+  } finally {
     if (btn) btn.disabled = false;
   }
 }
 
-function togglePasswordReset() {
-  const box = document.getElementById('account-reset-box');
-  if (box) box.style.display = box.style.display === 'none' ? '' : 'none';
+// 有料化後、アカウントが必要と言われたとき：設定のメールアドレスの欄へ案内する
+function openAccountRequired(msg) {
+  closeMemberGate();
+  switchView('settings');
+  setTimeout(() => {
+    const card = document.getElementById('account-card');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    _setAccountStatus(msg || 'ご利用には、メールアドレスの登録（ログイン）が必要です。', true);
+  }, 300);
 }
 
-async function requestPasswordReset() {
-  const email = (document.getElementById('acc-login-email').value || '').trim();
-  if (!email) { _setAccountStatus('上の欄にメールアドレスを入力してください', true); return; }
-  _setAccountStatus('送信中…', false);
-  try {
-    const r = await fetch('/api/account/password-reset/request', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || '送信できませんでした');
-    _setAccountStatus(d.message || '確認コードを送りました。メールをご確認ください。', false);
-  } catch (e) {
-    _setAccountStatus(`❌ ${e.message || '通信エラーが発生しました'}`, true);
-  }
-}
-
-async function confirmPasswordReset() {
-  const email = (document.getElementById('acc-login-email').value || '').trim();
-  const code = (document.getElementById('acc-reset-code').value || '').trim();
-  const pw = document.getElementById('acc-reset-pw').value || '';
-  if (!email) { _setAccountStatus('上の欄にメールアドレスを入力してください', true); return; }
-  if (!/^\d{6}$/.test(code)) { _setAccountStatus('メールに届いた6桁の確認コードを入力してください', true); return; }
-  if (pw.length < 8) { _setAccountStatus('新しいパスワードは8文字以上にしてください', true); return; }
-  _setAccountStatus('確認中…', false);
-  try {
-    const r = await fetch('/api/account/password-reset/confirm', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, code, password: pw }),
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok || !d.user_id) throw new Error(d.error || '再設定できませんでした');
-    await _finishAccountLogin(d);
-  } catch (e) {
-    _setAccountStatus(`❌ ${e.message || '通信エラーが発生しました'}`, true);
-  }
-}
-
-// 合言葉の画面から「アカウントをお持ちの方はログイン」（機種変更した会員向け）
+// 合言葉の画面から「メールアドレスを登録済みの方はログイン」（機種変更した会員向け）
 function openAccountLoginFromGate() {
   closeMemberGate();
   switchView('settings');
-  const box = document.getElementById('account-login-box');
-  if (box) box.open = true;
-  // 新しい端末で「登録」と取り違えないよう、ログインの欄へ直接移る
   setTimeout(() => {
-    if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    const inp = document.getElementById('acc-login-email');
+    const card = document.getElementById('account-card');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const inp = document.getElementById('acc-email');
     if (inp) inp.focus({ preventScroll: true });
   }, 300);
 }
@@ -3809,7 +3694,6 @@ async function checkMemberGate() {
     const r = await fetch(`/api/member-status?${q}`);
     if (!r.ok) return;
     const d = await r.json();
-    _gymSignupOpen = !!d.gym_signup;
     if (d.account_required) openAccountRequired();
     else if (d.gate_active && !d.unlocked) openMemberGate();
   } catch (e) {}
@@ -3843,9 +3727,7 @@ async function checkBilling() {
     if (!r.ok) return;
     _billingState = await r.json();
   } catch (e) { return; }
-  if (_billingState && _billingState.gym && _billingState.gym.open) _gymSignupOpen = true;
   renderBillingCard();
-  renderGymCard();
   if (_billingState && _billingState.required) openBillingOverlay(false);
 }
 
@@ -3904,8 +3786,6 @@ function openBillingOverlay(fromSettings) {
   }
   // 申し込みが必要な人は閉じられない（解析が止まっているため）。設定から開いたときは閉じられる。
   document.getElementById('billing-later-btn').style.display = (fromSettings || !st.required) ? '' : 'none';
-  const gymBtn = document.getElementById('billing-gym-btn');
-  if (gymBtn) gymBtn.style.display = (_gymSignupOpen && !(st.gym && st.gym.removed)) ? '' : 'none';
   document.getElementById('billing-agree').checked = false;
   _billingAgreeChanged();
   _billingError('');
@@ -3959,97 +3839,6 @@ async function startBillingCheckout() {
     _billingError('通信エラーが発生しました。電波の良いところでもう一度お試しください。');
   }
   btn.disabled = false; btn.textContent = '申し込む（お支払いページへ）';
-}
-
-// ═══════════════════════════════════════════
-//  リオールジム会員は無料（オーナー指示 2026-11-28）
-//  ジム会員コード・本名・ニックネームを1回入れると、その記録は無料（サーバーの billing_state が "gym"）。
-//  本名はオーナーが管理画面で会員かどうかを確かめるためだけに使う。受付が始まるまでは画面に出さない。
-// ═══════════════════════════════════════════
-let _gymSignupOpen = false;
-
-function renderGymCard() {
-  const card = document.getElementById('gym-card');
-  if (!card) return;
-  const g = (_billingState && _billingState.gym) || {};
-  if (!g.open && !g.member) { card.style.display = 'none'; return; }
-  card.style.display = '';
-  const status = document.getElementById('gym-card-status');
-  const btn = document.getElementById('gym-card-btn');
-  if (g.member) {
-    const nick = ((getProfile() || {}).name || '').trim();
-    status.innerHTML = `✅ リオールジム会員として登録済みです${nick ? `（${esc(nick)} さん）` : ''}。<br>無料でご利用いただけます。`;
-    btn.style.display = 'none';
-  } else if (g.removed) {
-    status.innerHTML = 'ジム会員の登録を確認できませんでした。ご不明な点はジムのスタッフにお声かけください。';
-    btn.style.display = 'none';
-  } else {
-    status.innerHTML = 'リオールジムの会員の方は、<b>ジム会員コード</b>と<b>お名前</b>を登録すると無料でご利用いただけます。';
-    btn.style.display = '';
-  }
-}
-
-function openGymOverlay(opts) {
-  const ov = document.getElementById('gym-overlay');
-  if (!ov) return;
-  const fromAccount = !!(opts && opts.fromAccount);
-  const nick = document.getElementById('gym-nickname');
-  const p = getProfile() || {};
-  if (nick && !nick.value && p.name) nick.value = p.name;
-  document.getElementById('gym-account-btn').style.display = fromAccount ? '' : 'none';
-  _gymError('');
-  ov.style.display = 'flex';
-}
-
-function closeGymOverlay() {
-  const ov = document.getElementById('gym-overlay');
-  if (ov) ov.style.display = 'none';
-}
-
-function _gymError(msg) {
-  const el = document.getElementById('gym-error');
-  if (!el) return;
-  el.textContent = msg || '';
-  el.style.display = msg ? 'block' : 'none';
-}
-
-async function submitGymRegister() {
-  const code = (document.getElementById('gym-code-input').value || '').trim();
-  const realName = (document.getElementById('gym-real-name').value || '').trim();
-  const nickname = (document.getElementById('gym-nickname').value || '').trim();
-  if (!code) { _gymError('ジム会員コードを入力してください'); return; }
-  if (!realName || !nickname) { _gymError('本名とニックネームを入力してください'); return; }
-  const btn = document.getElementById('gym-submit-btn');
-  btn.disabled = true; btn.textContent = '登録中…';
-  _gymError('');
-  try {
-    const r = await fetch('/api/gym/register', {
-      method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, memberHeaders()),
-      body: JSON.stringify({ user_id: USER_ID, code, real_name: realName, nickname }),
-    });
-    const d = await r.json().catch(() => ({}));
-    if (r.ok && d.ok) {
-      if (d.token) setMemberToken(d.token);
-      // アプリに表示する名前もニックネームにそろえる（サーバーには登録のときに保存済み）
-      try {
-        const prof = getProfile() || {};
-        prof.name = d.nickname || nickname;
-        localStorage.setItem(PROFILE_KEY, JSON.stringify(prof));
-        localStorage.setItem('ab-diet-name-synced', prof.name);
-      } catch (e) {}
-      document.getElementById('gym-code-input').value = '';
-      closeGymOverlay();
-      closeBillingOverlay();
-      await checkBilling();
-      alert('✅ リオールジム会員として登録しました。無料でご利用いただけます。');
-      return;
-    }
-    _gymError(d.error || '登録できませんでした。');
-  } catch (e) {
-    _gymError('通信エラーが発生しました。電波の良いところでもう一度お試しください。');
-  } finally {
-    btn.disabled = false; btn.textContent = '登録する';
-  }
 }
 
 async function openBillingPortal() {

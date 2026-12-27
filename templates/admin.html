@@ -623,19 +623,19 @@
     <div id="billing-admin-subs" style="margin-top:14px"></div>
   </div>
 
-  <!-- リオールジム会員は無料（オーナー指示 2026-11-28：コード＋本名＋ニックネームで登録、本名を見て会員でない人を外す） -->
+  <!-- リオールジム会員は無料（オーナー指示 2026-12-27：ジムのプランの契約者リスト（Excel）のメールアドレスと照合） -->
   <div class="card" id="gym-admin-card" style="margin-bottom:20px">
-    <h2>🏋️ リオールジム会員（無料）</h2>
+    <h2>🏋️ ジム会員リスト（無料の対象）</h2>
     <div style="font-size:12px;color:#9CA3AF;margin-bottom:10px;line-height:1.6">
-      会員はアプリの設定から<b>ジム会員コード・本名・ニックネーム</b>を1回入れると、有料化後も無料で使えます。
-      下の一覧で<b>本名を見て、リオールジムの会員でない人は「外す」</b>を押してください（外した人は有料プランの対象になります）。
-      本名はこの一覧にだけ表示され、ほかの会員・レポート・AIには出ません。
-      受付は「受け付ける」をオンにしたとき、または有料化が始まったあと（会員のアプリに登録の欄が出ます）。
+      ジムのプランを契約している人の <b>Excel（.xlsx）か CSV</b> を取り込むと、そのメールアドレスでアプリに登録した人が<b>無料</b>になります。
+      それ以外の人は有料プランの対象です。取り込むたびにリストは<b>丸ごと置き換わります</b>（毎月1回が目安）。
+      読み取るのはメールアドレスだけで、名前の列やファイルそのものは保存しません。アドレスも元に戻せない形でしか保存しないので、
+      この画面にもアドレスは出ません。
     </div>
     <div id="gym-admin-now" style="font-size:13px;color:#374151;line-height:1.9;margin-bottom:8px"></div>
-    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13px;margin-bottom:10px">
-      <label><input type="checkbox" id="gym-signup-open" onchange="saveGymSignupOpen(this.checked)"> 有料化の前から登録を受け付ける</label>
-      <span>ジム会員コード：<input id="gym-code" class="legal-in" style="width:110px"> <button class="apikey-save" style="width:auto;padding:6px 14px;font-size:12px" onclick="saveGymCode()">コードを変更</button></span>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px;margin-bottom:10px">
+      <input type="file" id="gym-roster-file" accept=".xlsx,.csv">
+      <button class="apikey-save" style="width:auto;padding:8px 18px;font-size:13px" onclick="uploadGymRoster()">リストを取り込む</button>
     </div>
     <div id="gym-admin-status" style="font-size:13px;margin-bottom:6px"></div>
     <div id="gym-admin-list"></div>
@@ -2384,13 +2384,12 @@
         <td style="padding:6px 8px;font-weight:700">${escapeHtml(x.name)}</td>
         <td style="padding:6px 8px">${escapeHtml(STATUS[x.status] || x.status || '—')}${x.cancel_at_period_end ? '（解約予約）' : ''}</td>
         <td style="padding:6px 8px">${x.current_period_end ? escapeHtml(x.current_period_end.slice(0, 10)) : '—'}</td>
-        <td style="padding:6px 8px;color:#6B7280">${escapeHtml(x.email || '')}</td>
       </tr>`).join('');
     document.getElementById('billing-admin-subs').innerHTML = rows
       ? `<div class="table-wrap"><table style="width:100%;border-collapse:collapse;font-size:13px">
           <tr style="border-bottom:2px solid #E5E7EB;color:#6B7280;font-size:11px">
             <th style="padding:6px 8px;text-align:left">会員</th><th style="padding:6px 8px;text-align:left">状態</th>
-            <th style="padding:6px 8px;text-align:left">次回更新日</th><th style="padding:6px 8px;text-align:left">メール</th>
+            <th style="padding:6px 8px;text-align:left">次回更新日</th>
           </tr>${rows}</table></div>`
       : '<div class="no-data" style="padding:10px 0">申し込みはまだありません</div>';
   }
@@ -2419,68 +2418,54 @@
     await _postBillingSettings({ [key]: on });
   }
 
-  // リオールジム会員（無料）
+  // ジム会員リスト（無料の対象）
   async function loadGymMembers() {
     const now = document.getElementById('gym-admin-now');
     if (!now) return;
     let d;
-    try { d = await (await fetch('/api/admin/gym-members')).json(); }
+    try { d = await (await fetch('/api/admin/gym-roster')).json(); }
     catch (e) { now.textContent = '読み込みに失敗しました'; return; }
-    now.innerHTML = `受付：${d.signup_open ? '<b style="color:#065F46">受付中</b>' : '<b style="color:#6B7280">受付前（会員の画面には出ていません）</b>'}`
-      + `　／　登録済みのジム会員：<b>${d.active}</b> 名`;
-    document.getElementById('gym-signup-open').checked = !!d.signup_open_setting;
-    const codeIn = document.getElementById('gym-code');
-    if (codeIn && document.activeElement !== codeIn) codeIn.value = d.code || '';
+    _renderGymRoster(d);
+  }
+
+  function _renderGymRoster(d) {
+    const now = document.getElementById('gym-admin-now');
+    const key = d.key_ready ? '<b style="color:#065F46">✅ 設定済み</b>'
+      : '<b style="color:#DC2626">未設定（Render の環境変数 EMAIL_HASH_KEY に32文字以上の英数字を入れてください。一度決めたら変えないこと）</b>';
+    now.innerHTML = `メールアドレスを守る鍵：${key}`
+      + `<br>取り込んだリスト：<b>${d.roster_count || 0}</b> 件${d.imported_at ? `（${escapeHtml(String(d.imported_at).slice(0, 10))} 取り込み）` : '（まだ取り込んでいません）'}`
+      + `　／　アプリに登録した人：<b>${d.accounts_total || 0}</b> 名（うちジム会員 <b>${d.gym_matched || 0}</b> 名）`
+      + (d.account_ui_enabled ? '' : '<br><span style="color:#B45309">会員のアプリにはまだ登録の欄を出していません。</span>');
     const list = document.getElementById('gym-admin-list');
-    const ms = d.members || [];
-    if (!ms.length) { list.innerHTML = '<div style="color:#9CA3AF;font-size:13px;text-align:center;padding:10px">まだ登録はありません</div>'; return; }
-    list.innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:13px">'
-      + '<tr style="text-align:left;color:#6B7280"><th style="padding:6px">本名</th><th style="padding:6px">ニックネーム</th><th style="padding:6px">登録日</th><th style="padding:6px">状態</th><th></th></tr>'
-      + ms.map(m => {
-          const removed = m.status === 'removed';
-          return `<tr style="border-top:1px solid #F3F4F6;${removed ? 'color:#9CA3AF' : ''}">`
-            + `<td style="padding:6px;font-weight:800">${escapeHtml(m.real_name)}</td>`
-            + `<td style="padding:6px">${escapeHtml(m.nickname)}</td>`
-            + `<td style="padding:6px">${escapeHtml(String(m.created_at || '').slice(0, 10))}</td>`
-            + `<td style="padding:6px">${removed ? '外した（有料の対象）' : '✅ 無料'}</td>`
-            + `<td style="padding:6px;text-align:right"><button class="apikey-save" style="width:auto;padding:4px 12px;font-size:12px;${removed ? '' : 'background:#DC2626'}" `
-            + `data-uid="${escapeHtml(m.user_id)}" data-name="${escapeHtml(m.real_name)}" data-to="${removed ? 'active' : 'removed'}" onclick="setGymMember(this)">${removed ? '戻す' : '外す'}</button></td></tr>`;
-        }).join('') + '</table>';
+    const as = d.accounts || [];
+    if (!as.length) { list.innerHTML = '<div style="color:#9CA3AF;font-size:13px;text-align:center;padding:10px">アプリに登録した人はまだいません</div>'; return; }
+    list.innerHTML = '<div class="table-wrap"><table style="width:100%;border-collapse:collapse;font-size:13px">'
+      + '<tr style="text-align:left;color:#6B7280"><th style="padding:6px">会員</th><th style="padding:6px">登録日</th><th style="padding:6px">最後のログイン</th><th style="padding:6px">ジム会員</th></tr>'
+      + as.map(a => `<tr style="border-top:1px solid #F3F4F6">`
+          + `<td style="padding:6px;font-weight:700">${escapeHtml(a.name)}</td>`
+          + `<td style="padding:6px">${escapeHtml(String(a.created_at || '').slice(0, 10))}</td>`
+          + `<td style="padding:6px">${escapeHtml(String(a.last_login_at || '').slice(0, 10)) || '—'}</td>`
+          + `<td style="padding:6px">${a.gym ? '✅ 無料' : '<span style="color:#9CA3AF">リストに無い（有料の対象）</span>'}</td></tr>`).join('')
+      + '</table></div>';
   }
 
-  async function setGymMember(btn) {
-    const to = btn.dataset.to, name = btn.dataset.name;
-    const msg = to === 'removed'
-      ? `${name} さんをジム会員（無料）から外します。\n有料化後は、月額プランへの申し込みが必要になります。よろしいですか？`
-      : `${name} さんをジム会員（無料）に戻します。よろしいですか？`;
-    if (!confirm(msg)) return;
-    const r = await fetch('/api/admin/gym-members/' + encodeURIComponent(btn.dataset.uid), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: to }),
-    });
-    document.getElementById('gym-admin-status').textContent = r.ok ? '保存しました' : '保存に失敗しました';
-    await loadGymMembers();
-  }
-
-  async function _postGymSettings(body) {
-    const r = await fetch('/api/admin/gym-members/settings', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-    });
-    const d = await r.json().catch(() => ({}));
-    document.getElementById('gym-admin-status').textContent = r.ok ? '保存しました' : (d.error || '保存に失敗しました');
-    await loadGymMembers();
-  }
-
-  async function saveGymSignupOpen(on) {
-    if (on && !confirm('ジム会員の登録を受け付けます。\n会員のアプリの設定画面に「リオールジム会員の登録」が表示されるようになります。よろしいですか？')) {
-      document.getElementById('gym-signup-open').checked = false; return;
-    }
-    await _postGymSettings({ signup_open: on });
-  }
-
-  async function saveGymCode() {
-    const code = document.getElementById('gym-code').value.trim();
-    if (!confirm(`ジム会員コードを「${code}」に変更します。\n登録済みの会員はそのまま無料です。これから登録する人は新しいコードを使います。よろしいですか？`)) return;
-    await _postGymSettings({ code });
+  async function uploadGymRoster() {
+    const inp = document.getElementById('gym-roster-file');
+    const st = document.getElementById('gym-admin-status');
+    const f = inp && inp.files && inp.files[0];
+    if (!f) { st.textContent = 'ファイルを選んでください'; return; }
+    if (!confirm('ジム会員リストを、このファイルの内容で丸ごと置き換えます。\nリストから外れた人は有料プランの対象になります。よろしいですか？')) return;
+    const fd = new FormData();
+    fd.append('file', f);
+    st.textContent = '取り込み中…';
+    try {
+      const r = await fetch('/api/admin/gym-roster', { method: 'POST', body: fd });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { st.textContent = d.error || '取り込めませんでした'; return; }
+      st.textContent = `✅ ${d.roster_count} 件のメールアドレスを取り込みました`;
+      inp.value = '';
+      _renderGymRoster(d);
+    } catch (e) { st.textContent = '通信エラーで取り込めませんでした'; }
   }
 
   async function saveLegalInfo() {
@@ -2702,7 +2687,7 @@
         : `<span style="color:#B45309;font-weight:800">${escapeHtml(d.start_date)} から開始</span>`;
       now.innerHTML = `状態：${state}　／　現在のパスワード：<b style="font-size:15px">${escapeHtml(d.password)}</b>`
         + `　／　認証済みの端末：<b>${d.devices == null ? '—' : d.devices}</b> 台`
-        + `　／　アカウント登録（メール・パスワード）：<b>${d.accounts == null ? '—' : d.accounts}</b> 人`
+        + `　／　メールアドレスで登録した人：<b>${d.accounts == null ? '—' : d.accounts}</b> 人`
         + (d.ends_with_billing ? '<br><span style="font-size:12px;color:#6B7280">※有料化が始まると合言葉は自動で使わなくなります（以降はアカウント＋お支払いで利用）。</span>' : '');
       const inp = document.getElementById('member-gate-pw');
       if (inp && !inp.value) inp.value = d.password;

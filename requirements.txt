@@ -7,3 +7,4 @@ Pillow>=10.0.0
 Flask-Compress>=1.15
 brotli>=1.1.0
 stripe>=9.0.0
+openpyxl>=3.1
