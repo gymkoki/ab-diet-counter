@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ABダイエット デイリーレポート送信スクリプト
+ABダイエット 週次レポート送信スクリプト（2026-12-27 に毎日→毎週月曜の朝へ。オーナー指示）
 毎朝 8:00 JST に GitHub Actions から実行される。
 """
 import os
@@ -320,7 +320,8 @@ def chart_goal_compare(data: dict) -> bytes:
 
 
 def _credit_section(credit: dict, est_cost_jpy: int) -> str:
-    """レポート最上部のAPIコストのカード（昨日／今月／1日あたり平均）。
+    """レポート最上部のAPIコストのカード（この1週間／今月／1日あたり平均）。
+    2026-12-27 に週次レポートへ変えたとき「昨日のコスト」を「この1週間のコスト」（直近7日・昨日まで）にした。
 
     【オーナー指示 2026-10-03】「💳 Claude API クレジット状況」の見出しと、
     「クレジット残高」「残り日数の目安（次の自動チャージ）」の2枚はレポートに載せない
@@ -343,7 +344,7 @@ def _credit_section(credit: dict, est_cost_jpy: int) -> str:
         cards = f"""
       <div class="kpi-row">
         <div class="kpi">
-          <div class="kpi-lbl">昨日の推定コスト</div>
+          <div class="kpi-lbl">この1週間の推定コスト</div>
           <div class="kpi-val" style="font-size:22px">¥{est_cost_jpy:,}</div>
           <div class="kpi-sub">解析回数からの概算</div>
         </div>
@@ -361,12 +362,15 @@ def _credit_section(credit: dict, est_cost_jpy: int) -> str:
         else:
             month_sub = _usd(credit.get("spend_month_usd"))
 
+        week_usd = credit.get("spend_7d_usd")
+        if week_usd is None and credit.get("spend_7d_avg_usd") is not None:
+            week_usd = credit["spend_7d_avg_usd"] * 7
         cards = f"""
       <div class="kpi-row">
         <div class="kpi">
-          <div class="kpi-lbl">昨日のコスト（{kind}）</div>
-          <div class="kpi-val" style="font-size:20px">{_yen(credit.get('spend_yesterday_usd'))}</div>
-          <div class="kpi-sub">{_usd(credit.get('spend_yesterday_usd'))}</div>
+          <div class="kpi-lbl">この1週間のコスト（{kind}）</div>
+          <div class="kpi-val" style="font-size:20px">{_yen(week_usd)}</div>
+          <div class="kpi-sub">{_usd(week_usd)}</div>
         </div>
         <div class="kpi">
           <div class="kpi-lbl">今月のコスト（{kind}）</div>
@@ -501,14 +505,14 @@ def _revenue_section(rev) -> str:
         <div style="{copy_box}">{_esc(p.get("prompt"))}</div>
       </div>""")
     date = rev.get("date", "")
-    all_text = f"{date} のデイリーレポートの「収益を伸ばすために今日やること」から、次を進めてください。\n" + "\n".join(
+    all_text = f"{date} の週次レポートの「収益を伸ばすために今週やること」から、次を進めてください。\n" + "\n".join(
         f"{i}. {p.get('title')}：{p.get('prompt')}" for i, p in enumerate(props, 1))
     return f"""
-    <!-- 💰 収益を伸ばすために今日やること（オーナー指示 2026-10-24） -->
+    <!-- 💰 収益を伸ばすために今週やること（オーナー指示 2026-10-24。2026-12-27 に週次へ） -->
     <div class="section">
-      <h2>💰 収益を伸ばすために今日やること（{len(props)}つ）</h2>
+      <h2>💰 収益を伸ばすために今週やること（{len(props)}つ）</h2>
       <div style="font-size:12px;color:#6B7280;margin-bottom:10px">
-        有料会員の数・利用状況・AIの費用の数字から、AIが毎朝1〜3つ提案します。気になったものの依頼文を
+        有料会員の数・利用状況・AIの費用の数字から、AIが毎週1〜3つ提案します。気になったものの依頼文を
         Claude Code のチャットに貼り付けると、そのまま作業が始まります。
       </div>{''.join(cards)}
       <div style="font-size:11px;color:#6B7280;margin:4px 0 3px">📋 全部まとめて頼むとき（長押しでコピー）</div>
@@ -981,7 +985,7 @@ def _photo_section(photos: dict, charts: dict) -> str:
 
 # 「AI減量コーチ｜今日の提案」はオーナー指示（2026-09-30）でレポートから削除した。
 # 中身が役に立たないうえ、載せるたびにAIを呼んで費用もかかっていたため。戻さないこと。
-def _sweet_rule_section(sr) -> str:
+def _sweet_rule_section(sr, weekly=False) -> str:
     """🍬 お菓子・スイーツ・ジュースの特別ルールが、昨日何人に適用されたか（オーナー依頼 2026-10-07）。
     ルールは1人1日1回まで（その日の合計が100〜200kcalで+0.5、200kcal超で+1）なので、
     適用人数＝適用回数。直近7日の推移も小さな表で並べる。人数だけで名前は出さない。"""
@@ -989,6 +993,14 @@ def _sweet_rule_section(sr) -> str:
         return ""
     day = sr["day"]
     half_k, full_k = sr.get("half_kcal", 120), sr.get("full_kcal", 200)
+    if weekly:
+        # 週次レポート（2026-12-27〜）：7日間ののべ人数（1人1日1回まで＝のべ人数＝適用回数）
+        trend = [t for t in (sr.get("trend") or []) if t.get("measured")]
+        day = {"measured": sum(t["measured"] for t in trend), "applied": sum(t["applied"] for t in trend),
+               "half": sum(t["half"] for t in trend), "full": sum(t["full"] for t in trend)}
+        day["rate"] = round(day["applied"] / day["measured"] * 100) if day["measured"] else None
+    unit = "人日" if weekly else "人"
+    who = "この1週間に適用された（のべ）" if weekly else "特別ルールが適用された人"
     if not day.get("measured"):
         body = """<div style="font-size:13px;color:#6B7280;line-height:1.7">
           まだ集計できるデータがありません（この集計は導入日以降の記録から数えます）。</div>"""
@@ -998,18 +1010,18 @@ def _sweet_rule_section(sr) -> str:
         body = f"""
       <div class="kpi-row">
         <div class="kpi">
-          <div class="kpi-lbl">特別ルールが適用された人</div>
-          <div class="kpi-val" style="font-size:24px">{day['applied']}人</div>
-          <div class="kpi-sub">記録した{day['measured']}人中・{rate_str}</div>
+          <div class="kpi-lbl">{who}</div>
+          <div class="kpi-val" style="font-size:24px">{day['applied']}{unit}</div>
+          <div class="kpi-sub">記録した{day['measured']}{unit}中・{rate_str}</div>
         </div>
         <div class="kpi">
           <div class="kpi-lbl">＋0.5（合計{half_k}〜{full_k}kcal）</div>
-          <div class="kpi-val" style="font-size:22px;color:#F59E0B">{day['half']}人</div>
+          <div class="kpi-val" style="font-size:22px;color:#F59E0B">{day['half']}{unit}</div>
           <div class="kpi-sub">&nbsp;</div>
         </div>
         <div class="kpi">
           <div class="kpi-lbl">＋1（合計{full_k}kcal超）</div>
-          <div class="kpi-val" style="font-size:22px;color:#EF4444">{day['full']}人</div>
+          <div class="kpi-val" style="font-size:22px;color:#EF4444">{day['full']}{unit}</div>
           <div class="kpi-sub">&nbsp;</div>
         </div>
       </div>"""
@@ -1034,17 +1046,19 @@ def _sweet_rule_section(sr) -> str:
           <th style="padding:5px 6px">記録した人</th>
         </tr>{rows}
       </table>""" if rows else ""
+    trend_all = sr.get("trend") or []
+    period = (f"{_md(trend_all[0]['date'])}〜{_md(trend_all[-1]['date'])}" if weekly and trend_all else sr["date"])
     return f"""
     <div class="section">
-      <h2>🍬 お菓子・スイーツ・ジュースの特別ルール（{sr['date']}）</h2>
+      <h2>🍬 お菓子・スイーツ・ジュースの特別ルール（{period}）</h2>
       {body}{table}
       <div style="font-size:11px;color:#9CA3AF;margin-top:6px;line-height:1.6">
-        ※ 1回ではB0だったお菓子・スイーツ・ジュースの1日の合計で判定。<b>1人1日1回まで</b>なので、適用人数＝適用回数です。
+        ※ 1回ではB0だったお菓子・スイーツ・ジュースの1日の合計で判定。<b>1人1日1回まで</b>なので、適用人数＝適用回数です。{"「人日」は7日間ののべ人数です。" if weekly else ""}
       </div>
     </div>"""
 
 
-def _mame_points_section(mp, recorders=None) -> str:
+def _mame_points_section(mp, recorders=None, weekly=False) -> str:
     """🎁 こまめポイント（こまめ記録ポイント）を昨日何人が獲得したか（オーナー指示 2026-10-17）。
     朝・昼・夜の3回とも、その時間帯のうちに記録できた人が1日1ポイント。
     2026-10-24：呼び名を「まめポイント」→「こまめポイント」に。累計ポイントの上位5人（名前つき）を追加。"""
@@ -1052,6 +1066,16 @@ def _mame_points_section(mp, recorders=None) -> str:
         return ""
     earned = mp.get("earned", 0)
     rate = f"記録した{recorders}人中・{round(earned / recorders * 100)}%" if recorders else "&nbsp;"
+    earned_lbl, earned_unit = "昨日こまめポイントを獲得した人", "人"
+    trend_all = mp.get("trend") or []
+    head_date = mp.get("date", "")
+    if weekly:
+        # 週次レポート（2026-12-27〜）：7日間に獲得されたポイントの合計（1人1日1ポイント＝のべ人数）
+        earned = sum(t.get("earned", 0) for t in trend_all)
+        rate = "1人1日1ポイントまで"
+        earned_lbl, earned_unit = "この1週間に獲得されたポイント", "pt"
+        if trend_all:
+            head_date = f"{_md(trend_all[0]['date'])}〜{_md(trend_all[-1]['date'])}"
     rows = "".join(
         f"<tr style='border-bottom:1px solid #F3F4F6'><td style='padding:5px 6px'>{t['date'][5:].replace('-', '/')}</td>"
         f"<td style='padding:5px 6px;text-align:center;font-weight:800;color:#7C5CE0'>{t['earned']}人</td></tr>"
@@ -1080,11 +1104,11 @@ def _mame_points_section(mp, recorders=None) -> str:
       </table>""" if top_rows else ""
     return f"""
     <div class="section">
-      <h2>🎁 こまめポイント（{mp.get('date', '')}）</h2>
+      <h2>🎁 こまめポイント（{head_date}）</h2>
       <div class="kpi-row">
         <div class="kpi">
-          <div class="kpi-lbl">昨日こまめポイントを獲得した人</div>
-          <div class="kpi-val" style="font-size:24px;color:#7C5CE0">{earned}人</div>
+          <div class="kpi-lbl">{earned_lbl}</div>
+          <div class="kpi-val" style="font-size:24px;color:#7C5CE0">{earned}{earned_unit}</div>
           <div class="kpi-sub">{rate}</div>
         </div>
         <div class="kpi">
@@ -1105,9 +1129,90 @@ def _mame_points_section(mp, recorders=None) -> str:
     </div>"""
 
 
+def _md(date_str) -> str:
+    """2026-12-21 → 12/21"""
+    s = str(date_str or "")
+    return s[5:].replace("-", "/") if len(s) >= 10 else s
+
+
+def report_period(data: dict) -> str:
+    """週次レポートの対象期間（例：12/21〜12/27）。週のまとめを返さない古いサーバーでは対象日だけ。"""
+    wk = data.get("weekly") or {}
+    if wk.get("start") and wk.get("end"):
+        return f"{_md(wk['start'])}〜{_md(wk['end'])}"
+    return str(data.get("report_date") or "")
+
+
+def _num(v) -> str:
+    return "—" if v is None else f"{v:,}"
+
+
+def _usage_section(data: dict) -> str:
+    """📊 1. 利用統計 & 食事記録（この1週間）。週次レポート（2026-12-27〜）は直近7日の合計・実人数。
+    週のまとめ（weekly）が無い古いサーバーでは、従来の前日の数字を出す。"""
+    wk = data.get("weekly")
+    meal = data.get("meal_summary") or {}
+    if wk:
+        title = f"この1週間（{report_period(data)}）"
+        users, users_lbl = wk.get("users"), "使った人（実人数）"
+        analyses, cost = wk.get("analyses"), wk.get("est_cost_jpy")
+        records, recorders = wk.get("records"), wk.get("recorders")
+        breakdown = f"📸{_num(wk.get('photo'))} / 📝{_num(wk.get('text'))} / 🍚コピー{_num(wk.get('copy'))}"
+        per_day = (f"記録は1日平均 {wk['records'] / wk['days']:.0f}件" if wk.get("days") and records is not None else "&nbsp;")
+    else:
+        title = str(data.get("report_date") or "")
+        users, users_lbl = data.get("daily_users"), "デイリー利用者数"
+        analyses, cost = data.get("daily_analyses"), data.get("est_cost_jpy")
+        records, recorders = meal.get("count"), meal.get("users")
+        breakdown = f"📸{meal.get('photo', 0)} / 📝{meal.get('text', 0)}"
+        per_day = "&nbsp;"
+    cost_str = "—" if cost is None else f"¥{cost:,}"
+    return f"""
+    <!-- ① 利用統計 -->
+    <div class="section">
+      <h2>📊 1. 利用統計 &amp; 食事記録（{title}）</h2>
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="kpi-lbl">{users_lbl}</div>
+          <div class="kpi-val">{_num(users)}</div>
+          <div class="kpi-sub">ユーザー</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">食事分析回数</div>
+          <div class="kpi-val">{_num(analyses)}</div>
+          <div class="kpi-sub">（写真＋テキスト合計）</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">推定API費用</div>
+          <div class="kpi-val">{cost_str}</div>
+          <div class="kpi-sub">¥{data.get('cost_per_analysis', 0)}/回</div>
+        </div>
+      </div>
+      <div style="margin-top:16px">
+        <div style="font-size:12px;font-weight:700;color:#6B7280;margin-bottom:6px">
+          食事記録（📸=写真 / 📝=テキスト / 🍚=コピーご飯）
+        </div>
+        <div class="kpi-row">
+          <div class="kpi">
+            <div class="kpi-lbl">記録件数</div>
+            <div class="kpi-val" style="font-size:22px">{_num(records)}</div>
+            <div class="kpi-sub">{breakdown}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-lbl">記録した人数</div>
+            <div class="kpi-val" style="font-size:22px">{_num(recorders)}</div>
+            <div class="kpi-sub">{per_day}</div>
+          </div>
+        </div>
+      </div>
+    </div>"""
+
+
 def build_html(data: dict, credit=None, photo_section="", revenue=None) -> str:
     rdate = data["report_date"]
     meal  = data["meal_summary"]
+    wk = data.get("weekly") or {}
+    period = report_period(data)
     now_str = datetime.datetime.now(JST).strftime("%Y-%m-%d %H:%M JST")
 
     # 体重・Bカウント直近値
@@ -1237,7 +1342,8 @@ def build_html(data: dict, credit=None, photo_section="", revenue=None) -> str:
     # Claude API クレジット状況（取得できなくてもレポートは出す）
     credit_section = _credit_section(credit or {"status": "error", "message":
                                                 "クレジット情報を取得できませんでした。"},
-                                     data.get("est_cost_jpy") or 0)
+                                     wk.get("est_cost_jpy") if wk.get("est_cost_jpy") is not None
+                                     else (data.get("est_cost_jpy") or 0))
 
     return f"""<!DOCTYPE html>
 <html lang="ja">
@@ -1275,12 +1381,12 @@ def build_html(data: dict, credit=None, photo_section="", revenue=None) -> str:
 <body>
 <div class="wrap">
   <div class="header">
-    <h1>🏋️ ABダイエット デイリーレポート</h1>
-    <p>対象日: {rdate} &nbsp;|&nbsp; 配信: {now_str}</p>
+    <h1>🏋️ ABダイエット 週次レポート</h1>
+    <p>対象期間: {period} &nbsp;|&nbsp; 配信: {now_str}</p>
   </div>
   <div class="body">
 
-    <!-- 最上部：APIコストのカード（昨日／今月／1日あたり）。残高・残り日数はオーナー指示 2026-10-03 で外した -->
+    <!-- 最上部：APIコストのカード（この1週間／今月／1日あたり）。残高・残り日数はオーナー指示 2026-10-03 で外した -->
     {credit_section}
 
     <!-- 実際の食事写真（オーナー指示 2026-09-22：文章より先に、目で見て分かるように） -->
@@ -1289,52 +1395,13 @@ def build_html(data: dict, credit=None, photo_section="", revenue=None) -> str:
     <!-- 「Claude Code に頼める改善案」はオーナー指示（2026-10-01）でレポートから外した。
          毎回の提案の質が低く、読む時間の無駄になっていたため。戻さないこと。 -->
 
-    <!-- ① 利用統計 -->
-    <div class="section">
-      <h2>📊 1. 利用統計 &amp; 食事記録（{rdate}）</h2>
-      <div class="kpi-row">
-        <div class="kpi">
-          <div class="kpi-lbl">デイリー利用者数</div>
-          <div class="kpi-val">{data['daily_users']}</div>
-          <div class="kpi-sub">ユーザー</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-lbl">食事分析回数</div>
-          <div class="kpi-val">{data['daily_analyses']}</div>
-          <div class="kpi-sub">（写真＋テキスト合計）</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-lbl">推定API費用</div>
-          <div class="kpi-val">¥{data['est_cost_jpy']:,}</div>
-          <div class="kpi-sub">¥{data['cost_per_analysis']}/回</div>
-        </div>
-      </div>
-
-      <!-- 食事記録 -->
-      <div style="margin-top:16px">
-        <div style="font-size:12px;font-weight:700;color:#6B7280;margin-bottom:6px">
-          食事記録（📸=写真 / 📝=テキスト）
-        </div>
-        <div class="kpi-row">
-          <div class="kpi">
-            <div class="kpi-lbl">記録件数</div>
-            <div class="kpi-val" style="font-size:22px">{meal['count']}</div>
-            <div class="kpi-sub">📸{meal['photo']} / 📝{meal['text']}</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-lbl">記録した人数</div>
-            <div class="kpi-val" style="font-size:22px">{meal['users']}</div>
-            <div class="kpi-sub">ユーザー</div>
-          </div>
-        </div>
-      </div>
-    </div>
+    {_usage_section(data)}
 
     <!-- 🍬 お菓子・スイーツ・ジュースの特別ルールの適用人数（オーナー依頼 2026-10-07） -->
-    {_sweet_rule_section(data.get("sweet_rule"))}
+    {_sweet_rule_section(data.get("sweet_rule"), weekly=bool(wk))}
 
     <!-- 🎁 こまめポイントを昨日何人が獲得したか・上位5人（オーナー指示 2026-10-17／10-24） -->
-    {_mame_points_section(data.get("mame_points"), meal.get("users"))}
+    {_mame_points_section(data.get("mame_points"), meal.get("users"), weekly=bool(wk))}
 
     <!-- ② 体重・Bカウント・運動 推移 -->
     <div class="section">
@@ -1436,7 +1503,7 @@ def send_email(subject: str, html_body: str, charts: dict):
     msg["From"]    = GMAIL_USER
     msg["To"]      = REPORT_TO
 
-    plain = f"ABダイエット デイリーレポート\nHTMLメールをご覧ください。\n生成時刻: {datetime.datetime.now(JST)}"
+    plain = f"ABダイエット 週次レポート\nHTMLメールをご覧ください。\n生成時刻: {datetime.datetime.now(JST)}"
     msg.attach(MIMEText(plain, "plain", "utf-8"))
 
     related = MIMEMultipart("related")
@@ -1539,7 +1606,7 @@ def main():
 
     print("Building HTML email...")
     rdate   = data["report_date"]
-    subject = f"[ABダイエット] デイリーレポート {rdate}"
+    subject = f"[ABダイエット] 週次レポート {report_period(data)}"
     html    = build_html(data, credit, photo_html, revenue)
 
     # ① GitHub の Secrets の Gmail で送る → ② だめならサーバー経由で送る（2026-10-24〜）。
@@ -1576,12 +1643,12 @@ def main():
     print("❌ レポートのメールを送れませんでした。")
     print(f"   GitHub から: {github_error}")
     print(f"   サーバーから: {res.get('error')}")
-    print("   → 管理画面の「📧 デイリーレポートのメール」で Gmail のアプリパスワードを入れ直してください。")
+    print("   → 管理画面の「📧 週次レポートのメール」で Gmail のアプリパスワードを入れ直してください。")
     print("     （レポート自体はサーバーに保存されていれば、同じカードの「最新のレポートを開く」で読めます）")
     # GitHub の実行画面のいちばん上に赤い注記として出す（失敗通知メールから開いたときに、やることがすぐ分かるように）
     print("::error title=レポートのメールを送れませんでした（Gmail のアプリパスワードの入れ直しが必要）::"
           "Gmail がログインを拒否しています。Google で新しいアプリパスワードを発行し、"
-          "管理画面の「📧 デイリーレポートのメール」→「Gmail のアプリパスワードを入れ直す」に貼って「保存して送る」を押してください。"
+          "管理画面の「📧 週次レポートのメール」→「Gmail のアプリパスワードを入れ直す」に貼って「保存して送る」を押してください。"
           "保存した時点で最新のレポートが届けば直っています。")
     sys.exit(1)
 

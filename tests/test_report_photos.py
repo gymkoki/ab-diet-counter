@@ -243,7 +243,7 @@ def test_photos_api_is_not_called_from_member_app():
 def test_photo_section_is_above_text_sections():
     src = _read("report/send_report.py")
     assert "{photo_section}" in src, "写真セクションが本文に差し込まれていない"
-    assert src.index("{photo_section}") < src.index("1. 利用統計"), \
+    assert src.index("{photo_section}") < src.index("{_usage_section(data)}"), \
         "写真が文章（利用統計）より下にある（オーナーは最初の文章を読まない）"
     # 枚数が増えても横に伸びず、3枚ずつ折り返して全部表示する
     assert "PER_ROW = 3" in src and "cells[i:i + PER_ROW]" in src, \

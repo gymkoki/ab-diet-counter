@@ -79,7 +79,7 @@ def test_search_card_is_on_the_dashboard():
     body = re.search(r"async function memberSearch\(\) \{.*?\n  \}", html, re.S).group(0)
     assert "fetch('/api/admin/users')" in body, "全会員から探すこと（直近の会員一覧だけでは見つからない人がいる）"
     # 検索カードは会員一覧より上（開いてすぐ使える場所）
-    assert html.index('id="member-search-card"') < html.index("📧 デイリーレポートのメール")
+    assert html.index('id="member-search-card"') < html.index("📧 週次レポートのメール")
 
 
 def _run_js(code):

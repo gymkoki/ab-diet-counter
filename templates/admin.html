@@ -335,15 +335,15 @@
   <div class="card" style="margin-bottom:20px" id="revenue-card">
     <h2>💰 収益を伸ばすために今日やること</h2>
     <div style="font-size:12px;color:#6B7280;line-height:1.7;margin-bottom:10px">
-      デイリーレポートのいちばん下と同じ提案です。今日の分がまだ無ければ、ここで作ります（AIが考えるので1〜2分かかります。1日1回だけ作り、2回目からはすぐ出ます）。
+      週次レポートのいちばん下と同じ提案です。今日の分がまだ無ければ、ここで作ります（AIが考えるので1〜2分かかります。1日1回だけ作り、2回目からはすぐ出ます）。
     </div>
     <button class="apikey-save" style="width:auto;padding:8px 16px;font-size:13px" onclick="loadRevenueProposals()">💰 今日の提案を見る</button>
     <div id="revenue-result" style="margin-top:12px"></div>
   </div>
 
-  <!-- デイリーレポートのメール（2026-10-24〜：GitHub から送れなかったときはサーバーから送る） -->
+  <!-- 週次レポートのメール（2026-10-24〜：GitHub から送れなかったときはサーバーから送る。2026-12-27 に毎日→毎週月曜） -->
   <div class="card" style="margin-bottom:20px" id="report-mail-card">
-    <h2>📧 デイリーレポートのメール</h2>
+    <h2>📧 週次レポートのメール（毎週月曜 8時）</h2>
     <div id="report-mail-now" style="font-size:13px;color:#374151;line-height:1.7;margin-bottom:10px"><div class="spinner"></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
       <button class="apikey-save" style="width:auto;padding:8px 16px;font-size:13px" onclick="openLatestReport()">📰 最新のレポートを開く</button>
@@ -485,7 +485,7 @@
     <div style="font-size:12px;color:#9CA3AF;margin-bottom:12px;line-height:1.7">
       仮説：<b>「減量に苦戦している人は小鉢が多く、知らず知らずのうちにB食材が増えている」</b>を確かめます。
       対象は<b>目標が「減量」の会員だけ</b>。直近60日の体重の傾きが<b>マイナス＝減量できている人</b>、
-      <b>0以上＝できていない人</b>に分けます（デイリーレポート④と同じ分け方）。
+      <b>0以上＝できていない人</b>に分けます（週次レポート④と同じ分け方）。
       1日3回以上記録した日だけを使い、比べる単位は「人」です（Welch の t 検定）。<br>
       <b>皿の数の数え方</b>：1回の記録に写っている料理の数。油・ドレッシング・ソース等の調味料と飲み物は数えず、
       AIが1皿を分けた行（「コロッケ本体」と「揚げ油」、「豚汁の豚バラ」と「豚汁の具・汁」など）は1皿にまとめます。
@@ -648,7 +648,7 @@
       Anthropic には「残高を返すAPI」がありません。
       <a href="https://console.anthropic.com/settings/billing" target="_blank" rel="noopener">Console の Billing</a>
       で今の残高を見て、<b>その日付と金額を一度だけ</b>ここに登録してください。
-      以降は毎朝のレポートに、そこから使った分を引いた<b>残高の目安</b>が表示されます。
+      以降は週次レポートに、そこから使った分を引いた<b>残高の目安</b>が表示されます。
       <b>クレジットを買い足したら、その日の残高で登録し直してください。</b>
     </div>
     <div id="credit-base-now" style="font-size:13px;color:#374151;margin-bottom:10px"></div>
@@ -2757,7 +2757,7 @@
         document.getElementById('credit-base-date').value = d.base_date;
         document.getElementById('credit-base-usd').value = d.base_usd;
       } else {
-        now.innerHTML = '<span style="color:#DC2626;font-weight:700">未登録です。</span>登録すると毎朝のレポートに残高の目安が出ます。';
+        now.innerHTML = '<span style="color:#DC2626;font-weight:700">未登録です。</span>登録すると週次レポートに残高の目安が出ます。';
         const el = document.getElementById('credit-base-date');
         if (el && !el.value) el.value = new Date().toISOString().slice(0, 10);
       }

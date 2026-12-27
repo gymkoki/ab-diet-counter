@@ -18,7 +18,7 @@ def test_credit_section_is_placed_first_in_body():
     src = _read(REPORT)
     body_at = src.index('<div class="body">')
     credit_at = src.index("{credit_section}", body_at)
-    stats_at = src.index("1. 利用統計", body_at)
+    stats_at = src.index("{_usage_section(data)}", body_at)   # 1. 利用統計（2026-12-27 に関数へ）
     assert credit_at < stats_at, "クレジット状況が利用統計より下にあります"
 
 
@@ -42,10 +42,10 @@ def test_cross_reference_points_upward():
 
 
 def test_credit_section_shows_yesterday_cost_only():
-    """最上部には昨日のコストを出し、クレジット残高は出さないこと（オーナー指示 2026-10-03）。"""
+    """最上部にはこの1週間のコストを出し（2026-12-27 に週次へ。以前は昨日）、クレジット残高は出さないこと（オーナー指示 2026-10-03）。"""
     src = _read(REPORT)
     start = src.index("def _credit_section")
     block = src[start:src.index("def fetch_credit_estimate", start)]
-    assert "昨日の推定コスト" in block and "昨日のコスト" in block
+    assert "この1週間の推定コスト" in block and "この1週間のコスト" in block and "昨日のコスト（" not in block
     assert "kpi-lbl\">💳 クレジット残高" not in block
     assert "⏳ 残り日数の目安" not in block and "🔁 次の自動チャージ" not in block

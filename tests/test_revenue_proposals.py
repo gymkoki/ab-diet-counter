@@ -152,10 +152,10 @@ def test_report_section_at_bottom_with_copy_text():
     import send_report as sr
     rev = {"date": "2026-10-24", "proposals": [dict(p) for p in SAMPLE[:2]]}
     sec = sr._revenue_section(rev)
-    assert "💰 収益を伸ばすために今日やること（2つ）" in sec
+    assert "💰 収益を伸ばすために今週やること（2つ）" in sec   # 2026-12-27 に週次へ
     assert "申し込み画面への導線" in sec and "月+5,500円" in sec
     assert SAMPLE[0]["prompt"] in sec, "依頼文をそのままコピーできること"
-    assert "全部まとめて頼むとき" in sec and "2026-10-24 のデイリーレポート" in sec
+    assert "全部まとめて頼むとき" in sec and "2026-10-24 の週次レポート" in sec
     assert sr._revenue_section(None) == "" and sr._revenue_section({"proposals": []}) == ""
     assert "よくわからない" not in sr._revenue_section({"proposals": [SAMPLE[2]]}), "種類は「アプリ」「運営」だけ"
     assert "&lt;b&gt;" in sr._revenue_section({"proposals": [{"title": "<b>", "prompt": "p"}]}), "HTMLを逃がす"

@@ -268,8 +268,9 @@ def test_credit_section_renders():
     )
     html = send_report._credit_section(ok, 400)
     # 残高・残り日数はオーナー指示（2026-10-03）で載せない。コストの数字だけ出す。
-    assert "昨日のコスト（実額）" in html and "今月のコスト（実額）" in html and "1日あたり平均" in html
-    assert "¥150" in html             # 昨日 $1 × 150
+    assert "この1週間のコスト（実額）" in html and "今月のコスト（実額）" in html and "1日あたり平均" in html
+    assert "¥1,050" in html and "$7.00" in html   # 直近7日 $7 × 150（2026-12-27 に週次へ。以前は昨日）
+    assert "¥150" in html             # 1日あたり平均 $1 × 150
     assert "クレジット残高" not in html
     assert "¥13,350" not in html      # 残高 $89 × 150 は出さない
     assert "約89日" not in html
@@ -281,7 +282,7 @@ def test_credit_section_renders():
     # 取得できなかった場合も落ちず、解析回数からの概算だけ出す
     ng = ac.build_credit_info(today=TODAY, env={}, fetcher=_fake_cost({}))
     html_ng = send_report._credit_section(ng, 400)
-    assert "昨日の推定コスト" in html_ng and "¥400" in html_ng
+    assert "この1週間の推定コスト" in html_ng and "¥400" in html_ng
     assert "取得できず" not in html_ng and "残高" not in html_ng
     assert "cid:chart_credit" not in html_ng
 
@@ -410,7 +411,7 @@ def test_estimated_section_uses_the_full_layout():
                                 estimate=_estimate({f"2026-08-{d:02d}": 155 for d in range(1, 12)}))
     html = send_report._credit_section(info, 400)
     assert "取得できず" not in html, "推定できるのに『取得できず』になっています"
-    assert "昨日のコスト（推定）" in html, "推定のコストが出ていません"
+    assert "この1週間のコスト（推定）" in html, "推定のコストが出ていません"
     assert "クレジット残高" not in html and "約89日" not in html   # 2026-10-03 に外した
 
 
