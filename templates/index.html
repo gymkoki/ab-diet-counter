@@ -50,6 +50,25 @@
     .daily-total-goal { font-size:17px; font-weight: 600; white-space: nowrap; opacity: 0.85; }
     .daily-total-unit { font-size:18px; font-weight: 600; }
 
+    /* ── 目標に対する進み具合の横棒（オーナー指示 2026-12-27） ── */
+    .goal-meters { background: rgba(255,255,255,0.14); padding: 2px 18px 12px; display: flex; flex-direction: column; gap: 9px; text-align: left; }
+    .goal-meter[hidden] { display: none; }
+    .gm-head { display: flex; align-items: baseline; gap: 6px; font-size: 15px; font-weight: 700; }
+    .gm-name { flex: 1; min-width: 0; white-space: nowrap; }
+    .gm-val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .gm-tgt { font-size: 13px; font-weight: 600; opacity: 0.85; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .gm-track { position: relative; height: 8px; margin-top: 4px; border-radius: 999px; background: rgba(255,255,255,0.28); overflow: hidden; }
+    .gm-zone { position: absolute; top: 0; bottom: 0; background: rgba(255,255,255,0.30); }
+    .gm-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: #FFF; transition: width 0.3s ease; }
+    .gm-alert { display: none; flex: none; background: #FFF; color: #DC2626; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+    .goal-meter.alert .gm-alert { display: inline-block; }
+    .goal-meter.alert .gm-fill { background: #B91C1C; }
+    .goal-meter.alert .gm-track { background: rgba(255,255,255,0.85); }
+    /* Bの目標は大きな数字の横に出すので、Bの棒の上の行は赤い知らせがあるときだけ */
+    #gm-b:not(.alert) .gm-head { display: none; }
+    #gm-b .gm-head { justify-content: flex-end; }
+    #gm-b .gm-name, #gm-b .gm-tgt { display: none; }
+
     /* ── タブバー ── */
     .tab-bar { display: flex; background: var(--surface); box-shadow: var(--shadow-sm); position: sticky; top: 0; z-index: 100; }
     .tab-btn { flex: 1; padding: 9px 2px 7px; border: none; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; border-bottom: 2px solid transparent; transition: border-color 0.15s, color 0.15s; color: var(--text-muted); }
@@ -739,6 +758,10 @@
     .mpt .mpt-chip { font-size:14px; font-weight:700; padding:2px 9px; border-radius:999px; background:#fff; border:1px solid #D9D0FB; color:#8B83A8; }
     .mpt .mpt-chip.on { background:#7C5CE0; border-color:#7C5CE0; color:#fff; }
     .mpt .mpt-status { margin-left:auto; font-size:14px; font-weight:700; color:#6B55C9; }
+    .mpt .mpt-sticker { display:flex; align-items:center; gap:8px; margin-top:8px; padding:5px 10px 5px 5px; border-radius:999px; background:#FFF3EC; border:1px solid #FFD3BD; }
+    .mpt .mpt-sticker img { width:30px; height:30px; border-radius:50%; object-fit:cover; flex-shrink:0; }
+    .mpt .mpt-sticker-text { flex:1; min-width:0; font-size:14px; font-weight:800; color:#C2410C; }
+    .mpt .mpt-sticker-left { font-size:13px; font-weight:800; color:#EA580C; white-space:nowrap; }
     .mpt .mpt-msg { display:none; white-space:pre-line; margin-top:8px; padding-top:8px; border-top:1px dashed #D9D0FB; font-size:15px; line-height:1.6; color:#4C3A9E; font-weight:600; }
     .mpt.help-open .mpt-msg { display:block; }
     .mpt .mpt-watch { display:none; width:100%; margin-top:10px; padding:12px; border:none; border-radius:var(--radius-md); background:#7C5CE0; color:#fff; font-size:17px; font-weight:800; cursor:pointer; }
@@ -932,6 +955,20 @@
       <span class="daily-total-goal" id="daily-total-goal"></span>
     </div>
   </div>
+  <div class="goal-meters" id="goal-meters">
+    <div class="goal-meter" id="gm-b" hidden>
+      <div class="gm-head"><span class="gm-name"></span><span class="gm-alert"></span><span class="gm-tgt"></span></div>
+      <div class="gm-track"><div class="gm-zone"></div><div class="gm-fill"></div></div>
+    </div>
+    <div class="goal-meter" id="gm-protein" hidden>
+      <div class="gm-head"><span class="gm-name">🥩 タンパク質 <span class="gm-val"></span></span><span class="gm-alert"></span><span class="gm-tgt"></span></div>
+      <div class="gm-track"><div class="gm-zone"></div><div class="gm-fill"></div></div>
+    </div>
+    <div class="goal-meter" id="gm-veg" hidden>
+      <div class="gm-head"><span class="gm-name">🥗 野菜 <span class="gm-val"></span></span><span class="gm-alert"></span><span class="gm-tgt"></span></div>
+      <div class="gm-track"><div class="gm-zone"></div><div class="gm-fill"></div></div>
+    </div>
+  </div>
   <div id="ex-deduct-bar" style="display:none;text-align:center;background:rgba(255,255,255,0.14);padding:6px 20px 8px;font-size:17px;font-weight:600;color:rgba(255,255,255,0.92)">
     🏃 運動で －<span id="ex-deduct-num" style="font-size:18px;font-weight:800;font-variant-numeric:tabular-nums">0</span> カウント
   </div>
@@ -946,12 +983,6 @@
   <div id="juice-bonus-bar" style="display:none;text-align:center;background:rgba(255,255,255,0.14);padding:6px 20px 8px;font-size:16px;font-weight:600;color:rgba(255,255,255,0.95);line-height:1.5">
     <span style="display:inline-block;background:#FFF;color:#E8622C;font-weight:800;border-radius:999px;padding:1px 12px">🧃 特別ルール適用！ ＋<span id="juice-bonus-num">0.5</span>カウント</span><br>
     <span style="font-size:14px">果物ジュース 合計<span id="juice-bonus-kcal" style="font-weight:800;font-variant-numeric:tabular-nums">0</span>kcal</span>
-  </div>
-  <div id="protein-bar" style="display:none;text-align:center;padding:6px 20px 8px;font-size:17px;font-weight:600;color:rgba(255,255,255,0.92)">
-    🥩 タンパク質 <span id="protein-total" style="font-size:18px;font-weight:800;font-variant-numeric:tabular-nums">0</span><span id="protein-target-text" style="opacity:0.85"></span>
-  </div>
-  <div id="veg-bar" style="display:none;text-align:center;padding:6px 20px 10px;font-size:17px;font-weight:600;color:rgba(255,255,255,0.92)">
-    🥗 野菜 <span id="veg-total" style="font-size:18px;font-weight:800;font-variant-numeric:tabular-nums">0</span><span id="veg-target-text" style="opacity:0.85"></span>
   </div>
 </header>
 
@@ -993,6 +1024,12 @@
         <span class="mpt-label">今日</span>
         <span class="mpt-today" id="mpt-today"></span>
         <span class="mpt-status" id="mpt-status"></span>
+      </div>
+      <!-- 100ポイントでキーラン君のシール（オーナー指示 2026-12-27：キーラン君を入れて文字数少なく） -->
+      <div class="mpt-sticker" id="mpt-sticker">
+        <img src="/static/chara-kieran.webp?v=1" alt="キーラン君" draggable="false">
+        <span class="mpt-sticker-text" id="mpt-sticker-text">100ptでキーラン君シール贈呈</span>
+        <span class="mpt-sticker-left" id="mpt-sticker-left"></span>
       </div>
       <div class="mpt-msg" id="mpt-msg"></div>
       <button class="mpt-watch" onclick="openSpecialMessage()">🎬 リオールジムからの特別メッセージを見る</button>
@@ -2572,6 +2609,11 @@ function renderMealPoints() {
   const left = MEAL_POINT_SLOTS.length - got.size;
   document.getElementById('mpt-status').textContent =
     earnedToday ? '🎉 今日の1pt獲得' : `あと${left}回で1pt`;
+  // 100ポイントでキーラン君のシール：ひとことと「あと◯pt」だけ（詳しい受け取り方は「？」の中）
+  const stGoal = mp.sticker_goal || 100;
+  document.getElementById('mpt-sticker-text').textContent =
+    pts >= stGoal ? 'キーラン君シール獲得！スタッフへ' : `${stGoal}ptでキーラン君シール贈呈`;
+  document.getElementById('mpt-sticker-left').textContent = pts >= stGoal ? '🎉' : `あと${stGoal - pts}pt`;
   const msg = document.getElementById('mpt-msg');
   // 100ポイント達成者には、受け取り方をいつでも見返せるように出しておく（オーナー指示 2026-11-24）
   const stickerGoal = mp.sticker_goal || 100;
@@ -2942,45 +2984,121 @@ function updateDailyTotal() {
     }
   }
 
-  // 目標Bカウントを「今日のB合計」と同じ行に表示（回数のみ・達成判定はしない）
+  // 目標に対する進み具合を横棒で出し、多すぎ・少なすぎは赤で知らせる（オーナー指示 2026-12-27）
   const gInline = document.getElementById('daily-total-goal');
-  const tgt     = getGoalTarget(getProfile());
-  if (gInline) {
-    gInline.textContent = tgt ? `/ 目標 B${tgt.label}` : '';
-  }
-
-  // 推定タンパク質 と 目標(g)を表示（目標＝体重×1.2〜1.6g/日。体重未設定なら目標は非表示）
-  const pbar   = document.getElementById('protein-bar');
-  const pTotal = document.getElementById('protein-total');
-  const pTgtEl = document.getElementById('protein-target-text');
-  if (pbar && pTotal && pTgtEl) {
-    if (proteinTotal > 0) {
-      pTotal.textContent = `${Math.round(proteinTotal)}g`;
-      const pTarget = getProteinTarget();
-      pTgtEl.textContent = pTarget ? ` / 目標 ${pTarget.min}〜${pTarget.max}g` : '';
-      pbar.style.display = '';
-    } else {
-      pbar.style.display = 'none';
-    }
-  }
-
-  // 推定野菜 と 目標(g)を表示（目標＝1日350g固定）
-  const vbar   = document.getElementById('veg-bar');
-  const vTotal = document.getElementById('veg-total');
-  const vTgtEl = document.getElementById('veg-target-text');
-  if (vbar && vTotal && vTgtEl) {
-    if (vegTotal > 0) {
-      vTotal.textContent = `${Math.round(vegTotal)}g`;
-      vTgtEl.textContent = ` / 目標 ${VEG_TARGET_G}g`;
-      vbar.style.display = '';
-    } else {
-      vbar.style.display = 'none';
-    }
-  }
+  const gTgt    = getGoalTarget(getProfile());
+  if (gInline) gInline.textContent = gTgt ? `/ 目標 B${gTgt.label}` : '';
+  renderGoalMeters(net, proteinTotal, vegTotal, allItems.length);
 
   // 今日の3目標（Bカウント・タンパク質・野菜）を達成したら、
   // マスコット猫「キーラン君」のダンスを出す（今日を表示中のときだけ）。
   if (!_editingDate) maybeCelebrateGoals(net, proteinTotal, vegTotal);
+}
+
+// ═══════════════════════════════════════════
+//  目標の横棒（今日のB合計・タンパク質・野菜。オーナー指示 2026-12-27）
+// ═══════════════════════════════════════════
+// 「少なすぎ」は1日の記録が出そろってから判定する（朝のうちに赤が出ないように）。
+// 今日なら GOAL_UNDER_CHECK_HOUR 時以降、過去の日なら記録がある日はいつでも。
+// ※ updateDailyTotal は読み込みの途中でも呼ばれるので、しきい値は const にせず関数で返す
+//   （後ろで定義した const を先に読むとアプリ全体が止まるため）。
+function GOAL_UNDER_CHECK_HOUR() { return 20; }
+function GOAL_UNDER_RATIO()      { return 0.6; }   // 目標（下限）の6割に届かない＝少なすぎ
+function PROTEIN_OVER_RATIO()    { return 1.5; }   // タンパク質は目標の上限の1.5倍を超えたら多すぎ
+function goalDayIsOver() {
+  if (_editingDate) return true;
+  try {
+    const h = parseInt(new Date().toLocaleString('en-US', { timeZone: 'Asia/Tokyo', hour: 'numeric', hour12: false }), 10) % 24;
+    return h >= GOAL_UNDER_CHECK_HOUR();
+  } catch (_) { return new Date().getHours() >= GOAL_UNDER_CHECK_HOUR(); }
+}
+// 目標の判定（表示から切り離して、テストでも確かめられるようにする）。戻り値：'over' | 'under' | null
+function goalAlertKind(kind, value, t, dayOver) {
+  if (!t) return null;
+  if (kind === 'b') {
+    if (isFinite(t.max) && value > t.max) return 'over';
+    if (dayOver && t.min > 0 && value < t.min * GOAL_UNDER_RATIO()) return 'under';
+    return null;
+  }
+  if (kind === 'protein') {
+    if (value > t.max * PROTEIN_OVER_RATIO()) return 'over';
+    if (dayOver && value < t.min * GOAL_UNDER_RATIO()) return 'under';
+    return null;
+  }
+  if (kind === 'veg') {
+    // 野菜は多くても困らないので「多すぎ」は出さない
+    if (dayOver && value < t.min * GOAL_UNDER_RATIO()) return 'under';
+    return null;
+  }
+  return null;
+}
+function _paintGoalMeter(id, { value, lo, hi, tgtText, alert }) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  // 目盛りの右端：目標の上限の1.25倍（上限が無いときは下限の1.5倍）。超えたら値に合わせて伸ばす
+  const top  = isFinite(hi) ? hi : lo * 1.2;
+  const span = Math.max(top * 1.25, value, 1);
+  const zone = el.querySelector('.gm-zone');
+  const zLo  = Math.max(0, lo) / span * 100;
+  const zHi  = Math.min(100, (isFinite(hi) ? hi : span) / span * 100);
+  zone.style.left  = zLo + '%';
+  zone.style.width = Math.max(0, zHi - zLo) + '%';
+  el.querySelector('.gm-track').style.display = '';
+  el.querySelector('.gm-fill').style.width = Math.min(100, value / span * 100) + '%';
+  el.querySelector('.gm-tgt').textContent = tgtText;
+  const a = el.querySelector('.gm-alert');
+  a.textContent = alert === 'over' ? '⚠ 多すぎ' : alert === 'under' ? '⚠ 少なすぎ' : '';
+  el.classList.toggle('alert', !!alert);
+  el.hidden = false;
+}
+function renderGoalMeters(net, protein, veg, recordCount) {
+  const dayOver = goalDayIsOver();
+  const bEl = document.getElementById('gm-b');
+  const tgt = getGoalTarget(getProfile());
+  if (bEl) {
+    if (tgt) {
+      bEl.querySelector('.gm-name').textContent = '';
+      _paintGoalMeter('gm-b', {
+        value: net, lo: tgt.min, hi: tgt.max,
+        tgtText: `目標 B${tgt.label}`,
+        alert: recordCount > 0 ? goalAlertKind('b', net, tgt, dayOver) : null,
+      });
+    } else {
+      bEl.hidden = true;
+    }
+  }
+  // タンパク質・野菜は、その日に記録が1件でもあれば出す
+  const pEl = document.getElementById('gm-protein');
+  const vEl = document.getElementById('gm-veg');
+  if (recordCount <= 0) {
+    if (pEl) pEl.hidden = true;
+    if (vEl) vEl.hidden = true;
+    return;
+  }
+  if (pEl) {
+    pEl.querySelector('.gm-val').textContent = `${Math.round(protein)}g`;
+    const pt = getProteinTarget();   // 体重が無いと目標が出せない（棒は出さず数字だけ）
+    if (pt) {
+      _paintGoalMeter('gm-protein', {
+        value: protein, lo: pt.min, hi: pt.max,
+        tgtText: `目標 ${pt.min}〜${pt.max}g`,
+        alert: goalAlertKind('protein', protein, pt, dayOver),
+      });
+    } else {
+      pEl.querySelector('.gm-track').style.display = 'none';
+      pEl.querySelector('.gm-tgt').textContent = '';
+      pEl.classList.remove('alert');
+      pEl.hidden = false;
+    }
+  }
+  if (vEl) {
+    vEl.querySelector('.gm-val').textContent = `${Math.round(veg)}g`;
+    _paintGoalMeter('gm-veg', {
+      value: veg, lo: VEG_TARGET_G, hi: Infinity,
+      tgtText: `目標 ${VEG_TARGET_G}g`,
+      alert: goalAlertKind('veg', veg, { min: VEG_TARGET_G }, dayOver),
+    });
+  }
 }
 
 // ═══════════════════════════════════════════

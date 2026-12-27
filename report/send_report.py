@@ -1147,67 +1147,6 @@ def _num(v) -> str:
     return "—" if v is None else f"{v:,}"
 
 
-def _usage_section(data: dict) -> str:
-    """📊 1. 利用統計 & 食事記録（この1週間）。週次レポート（2026-12-27〜）は直近7日の合計・実人数。
-    週のまとめ（weekly）が無い古いサーバーでは、従来の前日の数字を出す。"""
-    wk = data.get("weekly")
-    meal = data.get("meal_summary") or {}
-    if wk:
-        title = f"この1週間（{report_period(data)}）"
-        users, users_lbl = wk.get("users"), "使った人（実人数）"
-        analyses, cost = wk.get("analyses"), wk.get("est_cost_jpy")
-        records, recorders = wk.get("records"), wk.get("recorders")
-        breakdown = f"操作：📸{_num(wk.get('photo'))} / 📝{_num(wk.get('text'))} / 🍚コピー{_num(wk.get('copy'))}"
-        per_day = (f"記録は1日平均 {wk['records'] / wk['days']:.0f}件" if wk.get("days") and records is not None else "&nbsp;")
-    else:
-        title = str(data.get("report_date") or "")
-        users, users_lbl = data.get("daily_users"), "デイリー利用者数"
-        analyses, cost = data.get("daily_analyses"), data.get("est_cost_jpy")
-        records, recorders = meal.get("count"), meal.get("users")
-        breakdown = f"📸{meal.get('photo', 0)} / 📝{meal.get('text', 0)}"
-        per_day = "&nbsp;"
-    cost_str = "—" if cost is None else f"¥{cost:,}"
-    return f"""
-    <!-- ① 利用統計 -->
-    <div class="section">
-      <h2>📊 1. 利用統計 &amp; 食事記録（{title}）</h2>
-      <div class="kpi-row">
-        <div class="kpi">
-          <div class="kpi-lbl">{users_lbl}</div>
-          <div class="kpi-val">{_num(users)}</div>
-          <div class="kpi-sub">ユーザー</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-lbl">食事分析回数</div>
-          <div class="kpi-val">{_num(analyses)}</div>
-          <div class="kpi-sub">（写真＋テキスト合計）</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-lbl">推定API費用</div>
-          <div class="kpi-val">{cost_str}</div>
-          <div class="kpi-sub">¥{data.get('cost_per_analysis', 0)}/回</div>
-        </div>
-      </div>
-      <div style="margin-top:16px">
-        <div style="font-size:12px;font-weight:700;color:#6B7280;margin-bottom:6px">
-          食事記録（📸=写真 / 📝=テキスト / 🍚=コピーご飯）
-        </div>
-        <div class="kpi-row">
-          <div class="kpi">
-            <div class="kpi-lbl">記録件数</div>
-            <div class="kpi-val" style="font-size:22px">{_num(records)}</div>
-            <div class="kpi-sub">{breakdown}</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-lbl">記録した人数</div>
-            <div class="kpi-val" style="font-size:22px">{_num(recorders)}</div>
-            <div class="kpi-sub">{per_day}</div>
-          </div>
-        </div>
-      </div>
-    </div>"""
-
-
 def build_html(data: dict, credit=None, photo_section="", revenue=None) -> str:
     rdate = data["report_date"]
     meal  = data["meal_summary"]
@@ -1395,7 +1334,9 @@ def build_html(data: dict, credit=None, photo_section="", revenue=None) -> str:
     <!-- 「Claude Code に頼める改善案」はオーナー指示（2026-10-01）でレポートから外した。
          毎回の提案の質が低く、読む時間の無駄になっていたため。戻さないこと。 -->
 
-    {_usage_section(data)}
+    <!-- 最初の欄（利用者数・解析回数・推定API費用と、食事の記録件数・人数のカード）は
+         オーナー指示（2026-12-27「この箇所はいらない」）で削除した。API費用は最上部のコストのカードにある。戻さないこと。
+         tests/test_report_usage_stats_removed.py が回帰を検知する。 -->
 
     <!-- 🍬 お菓子・スイーツ・ジュースの特別ルールの適用人数（オーナー依頼 2026-10-07） -->
     {_sweet_rule_section(data.get("sweet_rule"), weekly=bool(wk))}

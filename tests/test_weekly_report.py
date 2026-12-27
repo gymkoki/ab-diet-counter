@@ -94,23 +94,6 @@ WEEK = {"start": "2026-12-21", "end": "2026-12-27", "days": 7, "users": 31, "ana
         "photo": 300, "text": 120, "copy": 100}
 
 
-def test_usage_section_shows_the_week():
-    s = _sr()
-    html = s._usage_section({"weekly": WEEK, "meal_summary": {"count": 70, "photo": 50, "text": 20, "users": 12},
-                             "daily_users": 12, "daily_analyses": 60, "cost_per_analysis": 4})
-    assert "この1週間（12/21〜12/27）" in html
-    assert ">31<" in html and ">412<" in html and "¥1,648" in html and ">520<" in html and ">29<" in html
-    assert "操作：📸300 / 📝120 / 🍚コピー100" in html and "記録は1日平均 74件" in html
-    assert "デイリー利用者数" not in html
-
-
-def test_usage_section_falls_back_to_the_day_on_an_old_server():
-    s = _sr()
-    html = s._usage_section({"report_date": "2026-12-27", "meal_summary": {"count": 70, "photo": 50, "text": 20, "users": 12},
-                             "daily_users": 12, "daily_analyses": 60, "est_cost_jpy": 240, "cost_per_analysis": 4})
-    assert "2026-12-27" in html and ">12<" in html and "¥240" in html
-
-
 def test_title_and_subject_say_weekly():
     s = _sr()
     src = _read(os.path.join(ROOT, "report", "send_report.py"))
