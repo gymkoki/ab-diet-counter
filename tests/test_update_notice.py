@@ -168,3 +168,19 @@ def test_notice_43_in_person_members_only():
                    "それまでは、これまでどおりご利用いただけます。",
                    "「修正希望・ご要望」からお気軽にお問い合わせください"):
         assert phrase in text, f"「{phrase}」が入っていない"
+
+
+def test_notice_44_asks_members_to_register_email():
+    """お知らせ No.44（オーナー指示 2026-12-27「アップデートを知らせて」）：メールアドレスの登録のお願い。
+    パスワード不要・今のスマホの記録はそのまま・ジム会員様はジムのアドレスで・当面無料、を伝え、登録の欄へ移るボタンを付ける。"""
+    html = _html()
+    m = re.search(r"最新アップデート No\.(\d+)", html)
+    assert m and int(m.group(1)) >= 44
+    if int(m.group(1)) != 44:
+        return   # 次のお知らせに入れ替わったら、この検査は役目を終える
+    body = html[m.start(): html.index("（奥松）", m.start())]
+    text = re.sub(r"<[^>]+>", "", body)
+    for phrase in ("メールアドレスのご登録のお願い", "パスワードは要りません", "今お使いのスマホの記録は、そのまま残ります",
+                   "ジムに登録しているメールアドレス", "当面の間は無料でご利用いただけます"):
+        assert phrase in text, f"「{phrase}」が入っていない"
+    assert 'onclick="goRegisterEmail()"' in html and "function goRegisterEmail()" in html

@@ -1469,28 +1469,25 @@
   <div class="modal-card has-scroll" style="background:white;border-radius:20px;padding:28px 24px;width:100%;max-width:340px;box-shadow:0 24px 48px rgba(0,0,0,0.18)">
    <div class="modal-scroll">
     <div style="font-size:15px;font-weight:700;color:#FF6B35;letter-spacing:0.14em;margin-bottom:8px">UPDATE</div>
-    <div style="font-size:18px;font-weight:800;margin-bottom:16px">📢 最新アップデート No.43</div>
+    <div style="font-size:18px;font-weight:800;margin-bottom:16px">📢 最新アップデート No.44</div>
     <div style="font-size:17px;line-height:1.9;color:#44403B;margin-bottom:22px">
       <div style="background:#FFF3EB;border:1px solid #FFD9C2;border-radius:12px;padding:12px 14px;margin-bottom:14px">
-        <b style="color:#B4460F">📢 ABダイエットアプリのご利用について（今後のご案内）</b>
+        <b style="color:#B4460F">📧 メールアドレスのご登録のお願い</b>
       </div>
-      <p style="margin:0 0 12px">いつもABダイエットアプリをご利用いただき、ありがとうございます。</p>
-      <p style="margin:0 0 12px">ABダイエットアプリは現在、<b>リオールジムで対面トレーニングを受けていただいている会員さま限定</b>でご利用いただける形に調整を進めています。</p>
-      <p style="margin:0 0 12px">そのため、<b>対面トレーニングの月額プランをご契約でない方</b>は、後日、これまでどおりの形ではアプリをご利用いただけなくなる予定です。</p>
-      <p style="margin:0 0 12px">ただ、これまで続けてくださった皆さまにも引き続きお使いいただけるよう、<b>有料のサービスとしてご継続いただける形</b>を準備しています。</p>
-      <p style="margin:0 0 12px"><b>具体的な日程や内容は、決まり次第あらためてお知らせします。</b>それまでは、これまでどおりご利用いただけます。</p>
-      <p style="margin:0">ご不明な点があれば、アプリの「修正希望・ご要望」からお気軽にお問い合わせください。</p>
+      <p style="margin:0 0 12px">機種変更をしても記録を引き継げるように、<b>メールアドレスのご登録</b>をお願いいたします。1分ほどで終わります。</p>
+      <p style="margin:0 0 6px"><b>登録のしかた</b></p>
+      <p style="margin:0 0 12px">①「設定」の「📧 メールアドレスで登録・ログイン」にメールアドレスを入れて「確認コードを送る」<br>②メールに届いた6桁のコードを入れて「ログインする」</p>
+      <p style="margin:0 0 12px">・<b>パスワードは要りません。</b><br>・<b>今お使いのスマホの記録は、そのまま残ります。</b><br>・ジム会員様は、<b>ジムに登録しているメールアドレス</b>でご登録ください。<br>・メールが届かないときは、迷惑メールのフォルダもご確認ください。</p>
+      <p style="margin:0">リオールジムの会員プラン契約をしていない方でも、当面の間は無料でご利用いただけます。年末年始にABダイエットの大改定を行っております。</p>
       <div style="border-top:1px dashed #E7DED6;margin-top:18px;padding-top:14px;font-size:15px;color:#6B625B">
-        <b>📝 前回のお知らせ（No.42）</b><br>
-        写真の×（🗑）を押すと<b>「削除しますか？」</b>と確認が出て、<b>「はい」を押したときだけ</b>削除されるように修正しました。
-        <div style="margin-top:10px"><b>📝 お願い（No.34）</b><br>
-        お名前を<b>ニックネーム</b>か<b>苗字</b>に変えていただけると、アプリの改善にとても助かります。まだの方は下のボタンから変更できます。</div>
+        <b>📝 前回のお知らせ（No.43）</b><br>
+        ABダイエットアプリは、リオールジムで対面トレーニングを受けていただいている会員さま限定でご利用いただける形に調整を進めています。具体的な日程や内容は、決まり次第あらためてお知らせします。
       </div>
     </div>
     <div style="font-size:16px;color:#85807A;text-align:right;margin-bottom:18px">（奥松）</div>
    </div>
     <button onclick="closeUpdateNotice()" style="flex-shrink:0;width:100%;padding:14px;border-radius:14px;border:none;background:#FF6B35;color:white;font-size:18px;font-weight:700;cursor:pointer">OK</button>
-    <button id="notice-edit-name-btn" onclick="goEditName()" style="flex-shrink:0;width:100%;margin-top:8px;padding:10px;border-radius:14px;border:none;background:transparent;color:#85807A;font-size:16px;font-weight:700;cursor:pointer">✏️ お名前を変更する</button>
+    <button id="notice-account-btn" onclick="goRegisterEmail()" style="flex-shrink:0;width:100%;margin-top:8px;padding:12px;border-radius:14px;border:2px solid #FF6B35;background:white;color:#EE5520;font-size:17px;font-weight:800;cursor:pointer">📧 メールアドレスを登録する</button>
   </div>
 </div>
 
@@ -7500,7 +7497,7 @@ function skipSurvey() {
 // ═══════════════════════════════════════════
 //  アップデートお知らせ（各端末1回のみ）
 // ═══════════════════════════════════════════
-const NOTICE_KEY = 'ab-diet-notice-v45';
+const NOTICE_KEY = 'ab-diet-notice-v46';
 function closeUpdateNotice() {
   localStorage.setItem(NOTICE_KEY, '1');
   document.getElementById('update-notice-overlay').style.display = 'none';
@@ -7560,6 +7557,17 @@ async function fillNoticePhotoStats() {
   } catch (e) {
     el.textContent = fallback;
   }
+}
+
+// お知らせ No.44（オーナー指示 2026-12-27）「メールアドレスを登録する」：設定のメールアドレスの欄へ移り、すぐ入力できる状態にする。
+// ※iPhoneでキーボードを出すため、focus はタップの処理の中で同期的に呼ぶ。
+function goRegisterEmail() {
+  closeUpdateNotice();
+  switchView('settings');
+  const card = document.getElementById('account-card');
+  if (card) card.scrollIntoView({ block: 'start' });
+  const inp = document.getElementById('acc-email');
+  if (inp && inp.offsetParent !== null) inp.focus({ preventScroll: true });
 }
 
 // お知らせNo.34〜No.36「お名前を変更する」：設定タブのお名前欄を開き、すぐ入力できる状態にする。
