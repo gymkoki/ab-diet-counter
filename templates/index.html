@@ -164,7 +164,9 @@
     .item-result-card { border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; margin-bottom:12px; background:var(--surface); box-shadow:var(--shadow-sm); }
     .item-result-header { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; background:#FAF8F6; border-bottom:1px solid var(--border); font-size:17px; font-weight:700; }
     .item-result-header .ic-cnt { color:var(--b-color); font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; }
-    .item-result-header .ic-macro { font-size:16px; font-weight:700; padding:2px 8px; border-radius:999px; white-space:nowrap; }
+    .item-result-header { gap:8px; }
+    .item-result-header > span:first-child { white-space:nowrap; flex-shrink:0; }
+    .item-result-header .ic-macro { font-size:15px; font-weight:700; padding:2px 8px; border-radius:999px; white-space:nowrap; }
     .item-result-header .ic-pro { color:#2458C5; background:#EDF3FD; }
     .item-result-header .ic-veg { color:#22793C; background:#EAF6EC; }
 
@@ -4696,7 +4698,7 @@ function applyNutritionToResult(result, nut) {
   if (!result || !nut) return;
   result.total_protein_g = nut.total_protein_g;
   result.total_veg_g = nut.total_veg_g;
-  // 単一食材のコピーご飯なら、その食材行にも反映（🥩🥗の食材表示用）
+  // 単一食材のコピーご飯なら、その食材行にも反映（食材の行のタンパク質・野菜の表示用）
   if (Array.isArray(result.foods) && result.foods.length === 1) {
     result.foods[0].protein_g = nut.total_protein_g;
     result.foods[0].veg_g = nut.total_veg_g;
@@ -4847,7 +4849,7 @@ async function saveCopyMealText() {
     nameEl.value = '';
     document.getElementById('copy-text-form').style.display = 'none';
     if (status) {
-      status.textContent = `✅ 「${name}」を B${fmtCount(data.total_b_count || 0)}（🥩${Math.round(mealProtein(data))}g・🥗${Math.round(mealVeg(data))}g）で登録しました`;
+      status.textContent = `✅ 「${name}」を B${fmtCount(data.total_b_count || 0)}（タンパク質${Math.round(mealProtein(data))}g・野菜${Math.round(mealVeg(data))}g）で登録しました`;
       setTimeout(() => { status.style.display = 'none'; }, 4000);
     }
   } catch (e) {
@@ -5030,8 +5032,8 @@ function renderResults(mealId) {
         <span>${m.emoji} ${m.label}${done.length > 1 ? ` ${idx+1}` : ''}</span>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end">
           <span class="ic-cnt">B ${fmtCount(item.result.total_b_count)}</span>
-          ${pr > 0 ? `<span class="ic-macro ic-pro">🥩${pr}g</span>` : ''}
-          ${vg > 0 ? `<span class="ic-macro ic-veg">🥗${vg}g</span>` : ''}
+          ${pr > 0 ? `<span class="ic-macro ic-pro">タンパク質${pr}g</span>` : ''}
+          ${vg > 0 ? `<span class="ic-macro ic-veg">野菜${vg}g</span>` : ''}
           <button class="result-delete-btn" onclick="confirmRemoveItem('${mealId}',${item.id})" title="この写真と計算を削除">🗑</button>
         </div>
       </div>
@@ -5601,7 +5603,7 @@ function buildFoodRows(foods, mealId, itemId) {
           <div class="food-name">${esc(food.name)}</div>
           <div class="food-meta">
             <span class="food-badge ${badgeClass}">${badgeLabel}</span>
-            ${kcalLabel}${food.amount ? ` ・ ${esc(food.amount)}` : ''}${(food.protein_g && food.protein_g > 0) ? ` ・ 🥩${Math.round(food.protein_g)}g` : ''}${(food.veg_g && food.veg_g > 0) ? ` ・ 🥗${Math.round(food.veg_g)}g` : ''}
+            ${kcalLabel}${food.amount ? ` ・ ${esc(food.amount)}` : ''}${(food.protein_g && food.protein_g > 0) ? ` ・ <span style="white-space:nowrap">タンパク質${Math.round(food.protein_g)}g</span>` : ''}${(food.veg_g && food.veg_g > 0) ? ` ・ <span style="white-space:nowrap">野菜${Math.round(food.veg_g)}g</span>` : ''}
           </div>
           ${''/* 計算式（reason）は画面に出さない（オーナー指示 2026-12-25：「250gとかの計算はよく分からんので消して」） */}
         </div>
