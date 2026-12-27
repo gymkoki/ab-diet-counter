@@ -1,5 +1,6 @@
-name: Daily Dashboard Report
-# 毎朝 8:00 JST にダッシュボードレポートをメールで送信する。
+name: Weekly Dashboard Report
+# 毎週月曜の朝 8:00 JST に、直近7日（前の週の月曜〜日曜）の週次レポートをメールで送信する。
+# （2026-12-27 オーナー指示：「デイリーレポートはあまり意味をなしていないので週次レポートに」。ファイル名は以前のまま）
 #
 # 【GitHub Secrets の設定方法】
 # Repository > Settings > Secrets and variables > Actions > New repository secret
@@ -37,7 +38,7 @@ name: Daily Dashboard Report
 
 on:
   schedule:
-    - cron: '0 23 * * *'   # 23:00 UTC = 翌 08:00 JST
+    - cron: '0 23 * * 0'   # 日曜 23:00 UTC = 月曜 08:00 JST（週に1回）
   workflow_dispatch:         # 手動テスト用
 
 jobs:
@@ -57,7 +58,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r report/requirements.txt
 
-      - name: Send daily report
+      - name: Send weekly report
         env:
           APP_URL:            ${{ secrets.APP_URL }}
           ADMIN_PASSWORD:     ${{ secrets.ADMIN_PASSWORD }}

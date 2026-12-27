@@ -128,4 +128,4 @@ def test_email_section_renders():
 
 def test_section_is_wired_into_report():
     src = open(os.path.join(ROOT, "report", "send_report.py"), encoding="utf-8").read()
-    assert '{_sweet_rule_section(data.get("sweet_rule"))}' in src
+    assert '{_sweet_rule_section(data.get("sweet_rule"), weekly=bool(wk))}' in src

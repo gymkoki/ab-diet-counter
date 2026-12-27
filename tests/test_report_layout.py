@@ -46,6 +46,7 @@ def test_credit_section_shows_yesterday_cost_only():
     src = _read(REPORT)
     start = src.index("def _credit_section")
     block = src[start:src.index("def fetch_credit_estimate", start)]
-    assert "昨日の推定コスト" in block and "昨日のコスト" in block
+    # 2026-12-27 に週次レポートへ変えたので「昨日」ではなく「この1週間」
+    assert "この1週間の推定コスト" in block and "この1週間のコスト" in block and "昨日のコスト（" not in block
     assert "kpi-lbl\">💳 クレジット残高" not in block
     assert "⏳ 残り日数の目安" not in block and "🔁 次の自動チャージ" not in block

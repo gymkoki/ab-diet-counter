@@ -3219,7 +3219,8 @@ def admin_daily_trend():
 @app.route("/api/admin/report-data")
 @_admin_required
 def admin_report_data():
-    """毎日8時メールレポート用の集計データを返す。"""
+    """週次レポート（毎週月曜8時。2026-12-27 までは毎朝のデイリーレポート）用の集計データを返す。
+    前日までの数字に加え、直近7日のまとめ（weekly）を返す。"""
     # 「💰 収益を伸ばすために今日やること」をこの時点から別スレッドで作り始める
     # （集計とグラフ作りの間に出来上がるので、レポートが待たされない）
     if REVENUE_PROPOSAL_AUTOSTART:
@@ -3434,7 +3435,9 @@ def admin_report_data():
     while d <= end_d:
         all_dates.append(d.strftime("%Y-%m-%d"))
         d += datetime.timedelta(days=1)
-    record_counts, record_people = _daily_record_trend(all_dates[0], all_dates[-1])
+    record_users = {}
+    record_counts, record_people = _daily_record_trend(all_dates[0], all_dates[-1], users_out=record_users)
+    weekly = _weekly_summary(all_dates[-REPORT_WEEK_DAYS:], record_counts, record_users)
 
     individual_b = [
         {"uid": uid[:5] + "…", "values": [dates_dict.get(d) for d in all_dates]}
@@ -3714,7 +3717,64 @@ def admin_report_data():
         "cut_corr":             cut_corr,
         "sweet_rule":           _sweet_rule_stats(target_date),
         "mame_points":          _mame_points_stats(target_date),
+        # 週次レポート用：直近7日（昨日まで）のまとめ（オーナー指示 2026-12-27）
+        "weekly":               weekly,
     })
+
+
+# ── 週次レポート（オーナー指示 2026-12-27：「デイリーレポートはあまり意味をなしていないので週次に」） ──
+# レポートは毎週月曜の朝に、直近7日（前の週の月曜〜日曜）をまとめて送る。
+REPORT_WEEK_DAYS = 7
+
+
+def _weekly_summary(days, record_counts, record_users=None):
+    """直近7日の利用のまとめ：使った人数（実人数）・AI解析の回数と費用の目安・食事記録の件数と記録した人数（実人数）・
+    記録の操作の内訳（写真／文章／コピーご飯）。
+    記録の件数と記録した人数は日別の数え方（_daily_record_trend：明細 → 1日の要約 → 操作の履歴の順）にそろえる
+    （消した記録は数えない。Codex 指摘 PR #285）。内訳は操作の履歴（action_log）の回数なので、あとで消した記録も含む。
+    読めない段はとばす（レポートは止めない）。会員の名前・IDは返さない。"""
+    record_users = record_users or {}
+    recorders = set()
+    for d in days:
+        recorders |= record_users.get(d, set())
+    out = {"start": days[0], "end": days[-1], "days": len(days),
+           "users": None, "analyses": None, "est_cost_jpy": None, "cost_per_analysis": COST_PER_ANALYSIS_JPY,
+           "records": sum(record_counts.get(d, 0) for d in days), "recorders": len(recorders),
+           "photo": None, "text": None, "copy": None}
+    ts0, ts1 = f"{days[0]}T00:00:00", f"{days[-1]}T23:59:59"
+    try:
+        conn = _get_conn()
+    except Exception as e:
+        app.logger.warning("weekly summary: DB connect failed (skipped): %s", e)
+        return out
+    try:
+        def _usage(cur):
+            cur.execute(f"SELECT COUNT(DISTINCT user_id), COUNT(*) FROM usage_log "
+                        f"WHERE created_at>={PH} AND created_at<={PH}", (ts0, ts1))
+            users, n = cur.fetchone()
+            out["users"], out["analyses"] = int(users or 0), int(n or 0)
+            out["est_cost_jpy"] = round(out["analyses"] * COST_PER_ANALYSIS_JPY)
+
+        def _actions(cur):
+            cur.execute(f"SELECT action, COUNT(*) FROM action_log WHERE created_at>={PH} AND created_at<={PH} "
+                        f"AND action IN ({PH},{PH},{PH}) GROUP BY action", (ts0, ts1, "photo", "text", "copy"))
+            kinds = {"photo": 0, "text": 0, "copy": 0}
+            for action, n in cur.fetchall():
+                kinds[action] = int(n or 0)
+            out.update(kinds)
+
+        for step in (_usage, _actions):
+            try:
+                step(conn.cursor())
+            except Exception as e:
+                app.logger.warning("weekly summary: %s failed (skipped): %s", step.__name__, e)
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+    finally:
+        conn.close()
+    return out
 
 
 SWEET_RULE_TREND_DAYS = 7
@@ -5207,7 +5267,7 @@ APP_CAPABILITIES = """【アプリの現状（2026-08時点）】
 - 管理側（ダッシュボード /reall-kanri）：全体KPI、日別推移、会員一覧、体重インサイト、
   注目メンバー（痩せた3人/痩せていない3人＋食事写真）、機能別利用状況、要望一覧、
   個別の声かけメッセージ（AI下書き→承認送信／会員を指名して送信）。
-- 自動化：毎朝8時のデイリーレポートメール、1日1回のバックアップメール。
+- 自動化：毎週月曜8時の週次レポートメール（2026-12-27 までは毎朝）、1日1回のバックアップメール。
 - 技術：Flask（app.py）＋1ファイルのフロント（templates/index.html）、PostgreSQL、Renderで自動デプロイ。
   変更は Claude Code に日本語で頼めば、実装→テスト→PR→マージまで自動で進む。"""
 
@@ -5333,9 +5393,9 @@ def admin_dev_proposals():
 #  ・提案ごとに根拠の数字と見込み効果（円）を必ず書かせる／良い提案が無い日は1件でよい
 #  ・直近に出した提案の見出しを渡して、同じ提案を繰り返させない
 REVENUE_PROPOSAL_PROMPT = """あなたはABダイエットアプリ（リオールジムの会員向け）の事業パートナーです。
-読み手はジムのオーナー（非エンジニア）で、毎朝のレポートメールのいちばん下で読みます。
+読み手はジムのオーナー（非エンジニア）で、毎週月曜の朝に届く週次レポートのメールのいちばん下で読みます。
 
-【ミッション】渡された数字を見て、「アプリの収益を増やすために、今日なにをすべきか」を1〜3つ提案する。
+【ミッション】渡された数字を見て、「アプリの収益を増やすために、今週なにをすべきか」を1〜3つ提案する。
 収益＝有料会員の数 × 月額 − AIの費用。だから効くのは
  ①有料プランに申し込む人を増やす ②有料会員に使い続けてもらう（解約を減らす） ③AIの費用を下げる
 のどれか。オーナーは提案に付いた依頼文を Claude Code（開発担当のAI）にそのまま貼れば、
@@ -5350,7 +5410,7 @@ REVENUE_PROPOSAL_PROMPT = """あなたはABダイエットアプリ（リオー�
 
 """ + APP_CAPABILITIES + """
 - 追加済み（2026-10）：有料プランの申し込み画面（特定商取引法の表示つき）、こまめ記録ポイント（10ptで特別メッセージ）、
-  食事アルバム（履歴から写真を見返せる）、デイリーレポート。
+  食事アルバム（履歴から写真を見返せる）、週次レポート（2026-12-27 に毎日→毎週）。
 
 【提案の条件】
 - 必ず渡された数字を根拠にする（why に具体的な数字を入れる）。数字に無いことを決めつけない。
@@ -10665,7 +10725,7 @@ def _summarize_day_meals(payload_str):
 _RECORD_ACTIONS = ("photo", "text", "copy", "manual_b")
 
 
-def _daily_record_trend(start_date, end_date):
+def _daily_record_trend(start_date, end_date, users_out=None):
     """日別の「食事記録件数」と「記録した人数」を返す（デイリーレポートの日別グラフ用）。
 
     数え方はレポート上部のKPI（その日の解析済みの食事の数・記録した人の数）にそろえる。
@@ -10680,6 +10740,7 @@ def _daily_record_trend(start_date, end_date):
     残りの人がまるごと抜け落ちてしまうため。
     どれかの取得に失敗しても、レポート全体は止めない（その段をとばす）。
     PostgreSQL は失敗した文のあと同じ取引が使えなくなるため、専用の接続で読み、失敗したら巻き戻す。
+    users_out に dict を渡すと {日付: 記録した人の集合} も入れる（週次レポートの実人数。件数と同じ数え方にそろえる）。
     戻り値：({日付: 件数}, {日付: 人数})"""
     counts, people = {}, {}
     meal_days = set()          # 明細が残っている日（1件でも行があれば、その日は明細だけで数える）
@@ -10748,6 +10809,8 @@ def _daily_record_trend(start_date, end_date):
         if per_user:
             counts[day] = sum(per_user.values())
             people[day] = len(per_user)
+            if users_out is not None:
+                users_out[day] = set(per_user)
     return counts, people
 
 

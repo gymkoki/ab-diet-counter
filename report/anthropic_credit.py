@@ -257,6 +257,7 @@ def build_credit_info(today=None, env=None, fetcher=None, estimate=None) -> dict
         "spend_yesterday_usd": None,
         "spend_month_usd": None,
         "spend_7d_avg_usd": None,
+        "spend_7d_usd": None,
         "base_date": base[0].isoformat() if base else None,
         "base_usd": base[1] if base else None,
         "spend_since_base_usd": None,
@@ -335,6 +336,7 @@ def build_credit_info(today=None, env=None, fetcher=None, estimate=None) -> dict
             for i in range(7)]
     avg7 = sum(week) / 7.0
     info["spend_7d_avg_usd"] = round(avg7, 4)
+    info["spend_7d_usd"] = round(sum(week), 4)     # 週次レポートの「この1週間のコスト」（2026-12-27）
 
     # 月間支出上限（設定されていれば）：今月の使用ペースで月末までいくらになるか
     if spend_limit:
