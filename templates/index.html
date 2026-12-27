@@ -714,7 +714,7 @@
     /* 今日の記録の進みぐあい（朝・昼・晩の3回がそろったか）。
        1日1〜2回しか上がらない原因は「食べたのに記録し忘れている」ことなので、
        記録画面を開いた瞬間に「あと何食」が見える場所を作る。 */
-    /* こまめ記録ポイント（オーナー指示 2026-10-15。2026-10-18 に「3食」を外した） */
+    /* こまめポイント（オーナー指示 2026-10-15。2026-10-18 に「3食」を外した） */
     /* 2026-10-19 オーナー指示：「写真を追加」の下に置き、1〜2行に縮める。ルールの説明は「？」で開く */
     /* はじめの3ステップ（新規登録から7日以内だけ。オーナー指示 2026-11-08） */
     #onboard { display:none; margin:12px 16px 0; padding:12px 14px; border-radius:var(--radius-md); background:#F1FAF4; border:1px solid #BFE3CB; color:#1F5135; }
@@ -989,14 +989,14 @@
     <button class="ur-close" onclick="closeUnderRecNotice()" aria-label="閉じる">✕</button>
   </div>
   <div id="sub-food">
-    <!-- こまめ記録ポイント（オーナー指示 2026-10-15）：朝・昼・夜をその時間帯に記録できた日に1ポイント。
+    <!-- こまめポイント（オーナー指示 2026-10-15）：朝・昼・夜をその時間帯に記録できた日に1ポイント。
          10ポイントでリオールジムからの特別メッセージ（動画）が見られる。 -->
     <!-- 表示する場所は「写真を追加」などのボタンの下（buildPanel で #mpt-slot-food へ移す。2026-10-19） -->
     <div id="meal-points" class="mpt">
       <div class="mpt-head">
-        <span class="mpt-title">🎁 こまめ記録ポイント</span>
+        <span class="mpt-title">🎁 こまめポイント</span>
         <span class="mpt-count"><b id="mpt-count">0</b> / <span id="mpt-goal">10</span>pt</span>
-        <button class="mpt-help" id="mpt-help" onclick="toggleMealPointsHelp()" aria-expanded="false" aria-controls="mpt-msg" aria-label="こまめ記録ポイントの説明">？</button>
+        <button class="mpt-help" id="mpt-help" onclick="toggleMealPointsHelp()" aria-expanded="false" aria-controls="mpt-msg" aria-label="こまめポイントの説明">？</button>
       </div>
       <div class="mpt-row">
         <span class="mpt-label">今日</span>
@@ -1089,7 +1089,7 @@
   </div>
 </div>
 
-<!-- リオールジムからの特別メッセージ（こまめ記録ポイントが10たまった人だけ） -->
+<!-- リオールジムからの特別メッセージ（こまめポイントが10たまった人だけ） -->
 <div id="special-msg-overlay" onclick="closeSpecialMessage()">
   <div class="weight-dialog" onclick="event.stopPropagation()" style="max-width:440px">
     <h3>🎬 リオールジムからの特別メッセージ</h3>
@@ -1109,11 +1109,11 @@
   </div>
 </div>
 
-<!-- こまめ記録ポイント100ポイント：キーラン君ステッカープレゼント（1人1回だけ表示・オーナー指示 2026-11-17） -->
+<!-- こまめポイント100ポイント：キーラン君ステッカープレゼント（1人1回だけ表示・オーナー指示 2026-11-17） -->
 <div id="sticker-overlay" onclick="closeSticker()">
   <div class="weight-dialog" onclick="event.stopPropagation()">
     <img src="/static/chara-kieran.webp?v=1" alt="キーラン君" style="width:120px;height:120px;object-fit:cover;border-radius:20px" draggable="false">
-    <h3 style="margin-top:12px">🎉 こまめ記録ポイント<br><span id="sticker-points">100</span>ポイント達成！</h3>
+    <h3 style="margin-top:12px">🎉 こまめポイント<br><span id="sticker-points">100</span>ポイント達成！</h3>
     <p style="font-size:22px;font-weight:800;color:#FF6B35;line-height:1.5;margin:12px 0 10px">キーラン君ステッカー<br>プレゼント🎁</p>
     <p id="sticker-howto" style="font-size:17px;font-weight:700;color:#44403B;line-height:1.7;margin:0 0 18px">ジムのスタッフに<br>お声かけください😊</p>
     <button onclick="closeSticker()" style="width:100%;padding:14px;border-radius:14px;border:none;background:#FF6B35;color:white;font-size:18px;font-weight:700;cursor:pointer">OK</button>
@@ -2305,7 +2305,7 @@ function buildPanel(m) {
       <div class="copy-top3" id="copytop3-${m.id}"></div>
       <div class="rec-grid">
         <div class="rec-card rec-primary" id="add-${m.id}" onclick="openFileInput('${m.id}')">
-          <span class="rec-ic">📷</span>写真を追加<span class="rec-sub">タップして写真を選ぶ・撮る</span>
+          <span class="rec-ic">📷</span>写真を追加
         </div>
         <button class="rec-card" onclick="chooseManualText('${m.id}')">
           <span class="rec-ic">✏️</span>文章で手動入力
@@ -2314,7 +2314,7 @@ function buildPanel(m) {
           <span class="rec-ic">🍚</span>コピーご飯を追加
         </button>
       </div>
-      <!-- こまめ記録ポイントは「写真を追加」などの下に置く（オーナー指示 2026-10-19） -->
+      <!-- こまめポイントは「写真を追加」などの下に置く（オーナー指示 2026-10-19） -->
       <div id="mpt-slot-${m.id}"></div>
       <div class="text-entry-form" id="textform-${m.id}" style="display:none">
         <textarea id="textinput-${m.id}" class="text-entry-textarea" placeholder="例：食パン1枚、ゆで卵1個、サラダ、ブラックコーヒー"></textarea>
@@ -2348,7 +2348,7 @@ let _initHadRenderError = false;
 //  今日のBカウント合計
 // ═══════════════════════════════════════════
 // ═══════════════════════════════════════════
-//  こまめ記録ポイント（オーナー指示 2026-10-15。旧称「3食こまめ記録ポイント」）
+//  こまめポイント（オーナー指示 2026-10-15。旧称「3食こまめポイント」）
 //  朝・昼・夜の3つの時間帯それぞれで、その時間帯のうちに記録できた日に1ポイント。
 //  ・時間帯は「記録した時刻」で決める（記録のIDは追加した時刻＝Date.now()×100＋連番）
 //  ・その日のうちに記録したものだけ数える（過去の日に後から足した記録・別の日の記録は数えない）
@@ -2581,7 +2581,7 @@ async function claimOnboarding() {
     if (res.ok && d.claimed) {
       Object.assign(o, { claimed: true, steps: d.steps || o.steps });
       saveOnboard(o);
-      if (d.meal_points) {   // こまめ記録ポイントの表示にもすぐ反映する
+      if (d.meal_points) {   // こまめポイントの表示にもすぐ反映する
         mergeMealPoints(d.meal_points);
         renderMealPoints();
       }
@@ -2624,10 +2624,10 @@ function renderOnboarding() {
     box.classList.add('celebrate');
     const pts = o.bonus_points || 1;
     const pointMsg = o.claimed
-      ? `こまめ記録ポイントを <b>${pts}pt</b> プレゼントしました🎁`
+      ? `こまめポイントを <b>${pts}pt</b> プレゼントしました🎁`
       : (_onboardClaiming || _onboardClaimTries < ONBOARD_CLAIM_MAX_TRIES
-          ? 'こまめ記録ポイントを付けています…'
-          : 'こまめ記録ポイントをうまく付けられませんでした。次にアプリを開いたときに、もう一度付けにいきます。');
+          ? 'こまめポイントを付けています…'
+          : 'こまめポイントをうまく付けられませんでした。次にアプリを開いたときに、もう一度付けにいきます。');
     box.innerHTML = `<div class="ob-cele-title">🎉 はじめの3ステップ達成！</div>
       <div class="ob-cele-msg">写真・体重・運動の記録ができました。すばらしいスタートです！<br>${pointMsg}</div>
       <button class="ob-close" onclick="dismissOnboarding()">閉じる</button>`;
@@ -2648,7 +2648,7 @@ function renderOnboarding() {
           <span class="ob-check">${done ? '✓' : ''}</span>
           <span class="ob-label">${'①②③'[i]} ${st.label}</span><span class="ob-go">›</span></button>`;
       }).join('')
-    + `<div class="ob-note">3つそろうと、こまめ記録ポイントを${o.bonus_points || 1}ptプレゼント🎁</div>`;
+    + `<div class="ob-note">3つそろうと、こまめポイントを${o.bonus_points || 1}ptプレゼント🎁</div>`;
 }
 
 function goOnboardStep(sub) {
@@ -2663,7 +2663,7 @@ function dismissOnboarding() {
   renderOnboarding();
 }
 
-// 「？」で、こまめ記録ポイントのルール説明を開く／閉じる
+// 「？」で、こまめポイントのルール説明を開く／閉じる
 function toggleMealPointsHelp() {
   const box = document.getElementById('meal-points');
   const btn = document.getElementById('mpt-help');
@@ -2800,7 +2800,7 @@ function updateDailyTotal() {
   if (foodTotal > 0) setBCountLogEntry(currentDate(), net);
   // キャラカレンダー用：その時点の進捗スコアも保存（1日の最後の値がその日のキャラになる）
   { const cs = calcCharaScore(); if (cs.count > 0) setCharaLogEntry(currentDate(), cs.score); }
-  renderMealPoints();      // こまめ記録ポイント
+  renderMealPoints();      // こまめポイント
   renderOnboarding();      // はじめの3ステップ
   const bar   = document.getElementById('ex-deduct-bar');
   const numEl = document.getElementById('ex-deduct-num');

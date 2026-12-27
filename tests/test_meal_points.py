@@ -178,10 +178,11 @@ def test_report_shows_mame_points_section():
 
 
 def test_card_wording():
-    """オーナー指示 2026-10-18：名前は「こまめ記録ポイント」（「3食」を付けない）、
+    """オーナー指示 2026-10-18：「3食」を付けない → 2026-12-27：画面の名前は「こまめポイント」（「記録」も付けない）。
     10ポイントの案内は「リオールジムから特別メッセージが見られます」（「奥松の」にしない）。"""
     html = open(INDEX, encoding="utf-8").read()
-    assert '<span class="mpt-title">🎁 こまめ記録ポイント</span>' in html
+    assert '<span class="mpt-title">🎁 こまめポイント</span>' in html
+    assert "こまめ記録ポイント" not in html, "アプリに「こまめ記録ポイント」が残っている"
     assert "ポイント貯まると、リオールジムから特別メッセージが見られます！" in html
     shown = re.sub(r"<!--.*?-->|/\*.*?\*/|//[^\n]*", "", html, flags=re.S)
     assert "3食こまめ記録ポイント" not in shown, "画面に「3食こまめ記録ポイント」が残っている"
@@ -257,3 +258,9 @@ def test_card_shows_kieran_sticker_line():
     # 文字数少なく：1行のひとことは20字以内
     for t in ("100ptでキーラン君シール贈呈", "キーラン君シール獲得！スタッフへ"):
         assert len(t) <= 20, t
+
+
+def test_record_button_has_no_sub_text():
+    """オーナー指示 2026-12-27：「写真を追加」の下の「タップして写真を選ぶ・撮る」は消した。"""
+    html = open(INDEX, encoding="utf-8").read()
+    assert "タップして写真を選ぶ・撮る" not in html
