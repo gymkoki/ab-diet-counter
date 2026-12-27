@@ -100,7 +100,7 @@ def test_usage_section_shows_the_week():
                              "daily_users": 12, "daily_analyses": 60, "cost_per_analysis": 4})
     assert "この1週間（12/21〜12/27）" in html
     assert ">31<" in html and ">412<" in html and "¥1,648" in html and ">520<" in html and ">29<" in html
-    assert "📸300 / 📝120 / 🍚コピー100" in html and "記録は1日平均 74件" in html
+    assert "操作：📸300 / 📝120 / 🍚コピー100" in html and "記録は1日平均 74件" in html
     assert "デイリー利用者数" not in html
 
 
@@ -139,3 +139,32 @@ def test_credit_card_is_the_week():
     html = s._credit_section({"status": "ok", "usd_jpy": 150, "spend_7d_usd": 7.0, "spend_7d_avg_usd": 1.0,
                               "spend_month_usd": 20.0}, 0)
     assert "この1週間のコスト（実額）" in html and "¥1,050" in html
+
+
+def test_deleted_record_is_not_counted_as_a_recorder(client):
+    """写真を記録してから消した人（明細が空）は、記録件数にも記録した人数にも入れない（Codex 指摘 PR #285）。
+    内訳は操作の回数なので、消した分も「操作」として残る。"""
+    c, m = client
+    now = datetime.datetime.now(m.JST)
+    d = (now - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+    conn = m._get_conn()
+    try:
+        cur = conn.cursor()
+        for t in ("usage_log", "action_log", "daily_nutrition", "daily_meals"):
+            cur.execute(f"DELETE FROM {t}")
+        cur.execute(f"INSERT INTO action_log (user_id, action, created_at) VALUES ({m.PH},{m.PH},{m.PH})",
+                    ("wkdel", "photo", f"{d}T12:00:00"))
+        cur.execute(f"INSERT INTO daily_meals (user_id, date, payload, created_at) VALUES ({m.PH},{m.PH},{m.PH},{m.PH})",
+                    ("wkdel", d, json.dumps({"food": {"items": []}}), f"{d}T12:05:00"))
+        conn.commit()
+    finally:
+        conn.close()
+    wk = c.get("/api/admin/report-data", headers=_admin(c)).get_json()["weekly"]
+    assert wk["records"] == 0 and wk["recorders"] == 0
+    assert wk["photo"] == 1
+
+
+def test_credit_uses_the_japan_date():
+    """月曜8時（JST）はUTCではまだ日曜。コストの「この1週間」を本文の対象期間（月〜日）にそろえる（Codex 指摘 PR #285）。"""
+    src = _read(os.path.join(ROOT, "report", "send_report.py"))
+    assert "build_credit_info(today=datetime.datetime.now(JST).date()" in src

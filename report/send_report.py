@@ -1157,7 +1157,7 @@ def _usage_section(data: dict) -> str:
         users, users_lbl = wk.get("users"), "使った人（実人数）"
         analyses, cost = wk.get("analyses"), wk.get("est_cost_jpy")
         records, recorders = wk.get("records"), wk.get("recorders")
-        breakdown = f"📸{_num(wk.get('photo'))} / 📝{_num(wk.get('text'))} / 🍚コピー{_num(wk.get('copy'))}"
+        breakdown = f"操作：📸{_num(wk.get('photo'))} / 📝{_num(wk.get('text'))} / 🍚コピー{_num(wk.get('copy'))}"
         per_day = (f"記録は1日平均 {wk['records'] / wk['days']:.0f}件" if wk.get("days") and records is not None else "&nbsp;")
     else:
         title = str(data.get("report_date") or "")
@@ -1573,7 +1573,9 @@ def main():
     # API費用（最上部のコストのカード）
     print("Fetching Claude API credit / cost...")
     try:
-        credit = build_credit_info(estimate=fetch_credit_estimate())
+        # 日付は日本時間で決める：月曜8時（JST）はUTCではまだ日曜なので、UTCのままだと「この1週間のコスト」が
+        # 日曜〜土曜になり、本文の対象期間（月曜〜日曜）と1日ずれる（Codex 指摘 PR #285）
+        credit = build_credit_info(today=datetime.datetime.now(JST).date(), estimate=fetch_credit_estimate())
     except Exception as e:   # noqa: BLE001 — クレジット取得の失敗でレポートを落とさない
         print(f"  credit info failed: {e}")
         credit = {"status": "error", "message": f"クレジット情報の取得に失敗しました（{e}）。"}

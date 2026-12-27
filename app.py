@@ -3435,8 +3435,9 @@ def admin_report_data():
     while d <= end_d:
         all_dates.append(d.strftime("%Y-%m-%d"))
         d += datetime.timedelta(days=1)
-    record_counts, record_people = _daily_record_trend(all_dates[0], all_dates[-1])
-    weekly = _weekly_summary(all_dates[-REPORT_WEEK_DAYS:], record_counts)
+    record_users = {}
+    record_counts, record_people = _daily_record_trend(all_dates[0], all_dates[-1], users_out=record_users)
+    weekly = _weekly_summary(all_dates[-REPORT_WEEK_DAYS:], record_counts, record_users)
 
     individual_b = [
         {"uid": uid[:5] + "…", "values": [dates_dict.get(d) for d in all_dates]}
@@ -3726,14 +3727,19 @@ def admin_report_data():
 REPORT_WEEK_DAYS = 7
 
 
-def _weekly_summary(days, record_counts):
+def _weekly_summary(days, record_counts, record_users=None):
     """直近7日の利用のまとめ：使った人数（実人数）・AI解析の回数と費用の目安・食事記録の件数と記録した人数（実人数）・
-    記録方法の内訳（写真／文章／コピーご飯）。記録の件数は日別の数え方（_daily_record_trend）の合計。
-    記録した人数は、明細（5日）・1日の要約・記録操作の履歴のどれかに記録がある人の実人数。
+    記録の操作の内訳（写真／文章／コピーご飯）。
+    記録の件数と記録した人数は日別の数え方（_daily_record_trend：明細 → 1日の要約 → 操作の履歴の順）にそろえる
+    （消した記録は数えない。Codex 指摘 PR #285）。内訳は操作の履歴（action_log）の回数なので、あとで消した記録も含む。
     読めない段はとばす（レポートは止めない）。会員の名前・IDは返さない。"""
+    record_users = record_users or {}
+    recorders = set()
+    for d in days:
+        recorders |= record_users.get(d, set())
     out = {"start": days[0], "end": days[-1], "days": len(days),
            "users": None, "analyses": None, "est_cost_jpy": None, "cost_per_analysis": COST_PER_ANALYSIS_JPY,
-           "records": sum(record_counts.get(d, 0) for d in days), "recorders": None,
+           "records": sum(record_counts.get(d, 0) for d in days), "recorders": len(recorders),
            "photo": None, "text": None, "copy": None}
     ts0, ts1 = f"{days[0]}T00:00:00", f"{days[-1]}T23:59:59"
     try:
@@ -3741,7 +3747,6 @@ def _weekly_summary(days, record_counts):
     except Exception as e:
         app.logger.warning("weekly summary: DB connect failed (skipped): %s", e)
         return out
-    recorders = set()
     try:
         def _usage(cur):
             cur.execute(f"SELECT COUNT(DISTINCT user_id), COUNT(*) FROM usage_log "
@@ -3751,42 +3756,22 @@ def _weekly_summary(days, record_counts):
             out["est_cost_jpy"] = round(out["analyses"] * COST_PER_ANALYSIS_JPY)
 
         def _actions(cur):
-            ph = ",".join([PH] * len(_RECORD_ACTIONS))
-            cur.execute(f"SELECT user_id, action FROM action_log WHERE created_at>={PH} AND created_at<={PH} "
-                        f"AND action IN ({ph})", (ts0, ts1, *_RECORD_ACTIONS))
+            cur.execute(f"SELECT action, COUNT(*) FROM action_log WHERE created_at>={PH} AND created_at<={PH} "
+                        f"AND action IN ({PH},{PH},{PH}) GROUP BY action", (ts0, ts1, "photo", "text", "copy"))
             kinds = {"photo": 0, "text": 0, "copy": 0}
-            for uid, action in cur.fetchall():
-                recorders.add(uid)
-                if action in kinds:
-                    kinds[action] += 1
+            for action, n in cur.fetchall():
+                kinds[action] = int(n or 0)
             out.update(kinds)
 
-        def _nutrition(cur):
-            cur.execute(f"SELECT DISTINCT user_id FROM daily_nutrition WHERE date>={PH} AND date<={PH} "
-                        f"AND meal_count>0", (days[0], days[-1]))
-            recorders.update(r[0] for r in cur.fetchall())
-
-        def _meals(cur):
-            cur.execute(f"SELECT user_id, payload FROM daily_meals WHERE date>={PH} AND date<={PH}",
-                        (days[0], days[-1]))
-            for uid, payload_str in cur.fetchall():
-                s_ = _summarize_day_meals(payload_str)
-                if s_ and s_.get("meal_count"):
-                    recorders.add(uid)
-
-        ok = False
-        for step in (_usage, _actions, _nutrition, _meals):
+        for step in (_usage, _actions):
             try:
                 step(conn.cursor())
-                ok = ok or step is not _usage
             except Exception as e:
                 app.logger.warning("weekly summary: %s failed (skipped): %s", step.__name__, e)
                 try:
                     conn.rollback()
                 except Exception:
                     pass
-        if ok:
-            out["recorders"] = len(recorders)
     finally:
         conn.close()
     return out
@@ -10775,7 +10760,7 @@ def _summarize_day_meals(payload_str):
 _RECORD_ACTIONS = ("photo", "text", "copy", "manual_b")
 
 
-def _daily_record_trend(start_date, end_date):
+def _daily_record_trend(start_date, end_date, users_out=None):
     """日別の「食事記録件数」と「記録した人数」を返す（デイリーレポートの日別グラフ用）。
 
     数え方はレポート上部のKPI（その日の解析済みの食事の数・記録した人の数）にそろえる。
@@ -10790,6 +10775,7 @@ def _daily_record_trend(start_date, end_date):
     残りの人がまるごと抜け落ちてしまうため。
     どれかの取得に失敗しても、レポート全体は止めない（その段をとばす）。
     PostgreSQL は失敗した文のあと同じ取引が使えなくなるため、専用の接続で読み、失敗したら巻き戻す。
+    users_out に dict を渡すと {日付: 記録した人の集合} も入れる（週次レポートの実人数。件数と同じ数え方にそろえる）。
     戻り値：({日付: 件数}, {日付: 人数})"""
     counts, people = {}, {}
     meal_days = set()          # 明細が残っている日（1件でも行があれば、その日は明細だけで数える）
@@ -10858,6 +10844,8 @@ def _daily_record_trend(start_date, end_date):
         if per_user:
             counts[day] = sum(per_user.values())
             people[day] = len(per_user)
+            if users_out is not None:
+                users_out[day] = set(per_user)
     return counts, people
 
 
