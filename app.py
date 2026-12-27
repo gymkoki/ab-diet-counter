@@ -1900,6 +1900,15 @@ def _merge_records(src, dst):
         conn = _get_conn()
         try:
             cur = conn.cursor()
+            # アカウント側に、合流を始める前から食事（明細かアルバム）があった日。この日のアルバムは元の記録に残す。
+            # 合流の途中で移した行を数えないよう、先に決めておく（Codex 指摘 2026-12-27）
+            meal_days = set()
+            try:
+                for t in ("daily_meals", "meal_album"):
+                    cur.execute(f"SELECT DISTINCT date FROM {t} WHERE user_id={PH}", (dst,))
+                    meal_days.update(r[0] for r in cur.fetchall())
+            except Exception:
+                conn.rollback()
             for tbl, keys in _MERGE_KEYED_TABLES.items():
                 try:
                     cur.execute(f"SELECT * FROM {tbl} WHERE user_id={PH}", (src,))
@@ -1913,14 +1922,10 @@ def _merge_records(src, dst):
                                     [dst] + params)
                         if cur.fetchone():
                             continue            # アカウント側に同じ日の記録がある：どちらも消さずに残す
-                        if tbl == "meal_album":
+                        if tbl == "meal_album" and rec["date"] in meal_days:
                             # 食事の明細（daily_meals）を移さない日は、アルバムも元の記録に残す（明細と食い違うと、
                             # アカウント側で保存したときに移したアルバムが消されるため。Codex 指摘 2026-12-27）
-                            cur.execute(f"SELECT 1 FROM daily_meals WHERE user_id={PH} AND date={PH} "
-                                        f"UNION SELECT 1 FROM meal_album WHERE user_id={PH} AND date={PH}",
-                                        (dst, rec["date"], dst, rec["date"]))
-                            if cur.fetchone():
-                                continue
+                            continue
                         if tbl == "daily_weight" and (_is_removed_weight(cur, dst, rec["date"], rec["weight"])
                                                       or _is_removed_weight(cur, src, rec["date"], rec["weight"])):
                             continue            # 運営が入力ミスとして消した体重は戻さない（Codex 指摘 2026-12-27）

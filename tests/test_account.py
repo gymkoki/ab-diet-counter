@@ -460,3 +460,17 @@ def test_merge_does_not_bring_back_a_removed_weight(client, mails):
     _login(client, mails, "acc-p2", token=tok)
     assert _q("SELECT COUNT(*) FROM daily_weight WHERE user_id='acc-main'")[0][0] == 0
     _exec(f"DELETE FROM weight_removed WHERE user_id LIKE {m.PH}", ("acc-%",))
+
+
+def test_all_album_photos_of_a_free_day_move_together(client, mails):
+    """アカウント側に記録が無い日のアルバムは、何枚あっても全部移す（1枚目を移した後に重複と見なさない）。"""
+    from conftest import unlock_device
+    _login(client, mails, "acc-main")
+    m._mail_sends.clear()
+    for item in ("i-1", "i-2", "i-3"):
+        _put(f"INSERT INTO meal_album (user_id, date, item_id, created_at) VALUES ({m.PH},'2026-12-09',{m.PH},'x')",
+             ("acc-p2", item))
+    tok = unlock_device("acc-p2", "tok-p2")
+    _login(client, mails, "acc-p2", token=tok)
+    assert _q("SELECT COUNT(*) FROM meal_album WHERE user_id='acc-main' AND date='2026-12-09'")[0][0] == 3
+    assert _q("SELECT COUNT(*) FROM meal_album WHERE user_id='acc-p2'")[0][0] == 0
