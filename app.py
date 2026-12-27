@@ -1875,6 +1875,87 @@ def api_account_code():
     return jsonify(ok_msg)
 
 
+# 別の端末の記録を、ログインしたアカウントの記録へ合流させる（オーナー指示 2026-12-27：
+# 「会員登録をした際に、もともとそれぞれのスマホに入れていたデータが消えないように、しっかり引き継がれるように」）。
+# ・日ごとの記録は、アカウント側に無い日だけ移す（同じ日に両方あるときはアカウント側を残し、端末側も消さない）。
+# ・履歴・ログ（解析の回数・操作の記録・運営からのメッセージなど）は、そのままアカウントの記録へ付け替える。
+# ・プロフィールは、アカウント側で空の項目だけ端末側の値で埋める。
+# ・支払い（billing_accounts）と通行証（member_devices）は動かさない。
+_MERGE_KEYED_TABLES = {              # テーブル → user_id 以外で1件を決める列
+    "daily_b_count": ("date",), "daily_weight": ("date",), "daily_meals": ("date",),
+    "daily_nutrition": ("date",), "daily_exercise": ("date",), "daily_diary": ("date",),
+    "meal_points": ("date",), "weight_removed": ("date", "weight"), "meal_album": ("date", "item_id"),
+    "meal_point_bonus": ("reason",), "meal_point_sticker": (), "survey_responses": ("survey_id",),
+}
+_MERGE_LOG_TABLES = ("usage_log", "action_log", "staff_comments", "feedback", "coach_messages")
+_MERGE_PROFILE_COLS = ("display_name", "gender", "goal", "height_cm")
+
+
+def _merge_records(src, dst):
+    """src の記録を dst へ合流させる。移した件数を返す。1つのテーブルで失敗しても、ほかは続ける。"""
+    if not src or not dst or src == dst:
+        return 0
+    moved = 0
+    with _db_lock:
+        conn = _get_conn()
+        try:
+            cur = conn.cursor()
+            for tbl, keys in _MERGE_KEYED_TABLES.items():
+                try:
+                    cur.execute(f"SELECT * FROM {tbl} WHERE user_id={PH}", (src,))
+                    cols = [d[0] for d in cur.description]
+                    rows = cur.fetchall()
+                    for row in rows:
+                        rec = dict(zip(cols, row))
+                        cond = " AND ".join(f"{k}={PH}" for k in keys)
+                        params = [rec[k] for k in keys]
+                        cur.execute(f"SELECT 1 FROM {tbl} WHERE user_id={PH}" + (f" AND {cond}" if cond else ""),
+                                    [dst] + params)
+                        if cur.fetchone():
+                            continue            # アカウント側に同じ日の記録がある：どちらも消さずに残す
+                        use = [c for c in cols if c != "id"]
+                        vals = [dst if c == "user_id" else rec[c] for c in use]
+                        cur.execute(f"INSERT INTO {tbl} ({', '.join(use)}) VALUES ({', '.join([PH] * len(use))})", vals)
+                        cur.execute(f"DELETE FROM {tbl} WHERE user_id={PH}" + (f" AND {cond}" if cond else ""),
+                                    [src] + params)
+                        moved += 1
+                    conn.commit()
+                except Exception as e:
+                    conn.rollback()
+                    app.logger.warning("merge %s failed: %s", tbl, type(e).__name__)
+            for tbl in _MERGE_LOG_TABLES:
+                try:
+                    cur.execute(f"UPDATE {tbl} SET user_id={PH} WHERE user_id={PH}", (dst, src))
+                    moved += max(0, cur.rowcount or 0)
+                    conn.commit()
+                except Exception as e:
+                    conn.rollback()
+                    app.logger.warning("merge %s failed: %s", tbl, type(e).__name__)
+            try:
+                cur.execute(f"SELECT {', '.join(_MERGE_PROFILE_COLS)}, is_vip FROM user_profile WHERE user_id={PH}", (src,))
+                sp = cur.fetchone()
+                if sp:
+                    cur.execute(f"SELECT {', '.join(_MERGE_PROFILE_COLS)}, is_vip FROM user_profile WHERE user_id={PH}", (dst,))
+                    dp = cur.fetchone()
+                    ts = datetime.datetime.now(JST).isoformat()
+                    if not dp:
+                        cur.execute(f"INSERT INTO user_profile (user_id, {', '.join(_MERGE_PROFILE_COLS)}, is_vip, updated_at) "
+                                    f"VALUES ({', '.join([PH] * (len(_MERGE_PROFILE_COLS) + 3))})", [dst] + list(sp) + [ts])
+                    else:
+                        fill = [(c, sp[i]) for i, c in enumerate(_MERGE_PROFILE_COLS) if dp[i] in (None, "") and sp[i] not in (None, "")]
+                        for c, v in fill:
+                            cur.execute(f"UPDATE user_profile SET {c}={PH}, updated_at={PH} WHERE user_id={PH}", (v, ts, dst))
+                        if sp[-1] and not dp[-1]:
+                            cur.execute(f"UPDATE user_profile SET is_vip={PH} WHERE user_id={PH}", (sp[-1], dst))
+                    conn.commit()
+            except Exception as e:
+                conn.rollback()
+                app.logger.warning("merge profile failed: %s", type(e).__name__)
+        finally:
+            conn.close()
+    return moved
+
+
 def _login_response(uid):
     try:
         token = _device_token_for(uid)
@@ -1922,8 +2003,14 @@ def api_account_verify():
         # コードは、ログイン・登録が成り立つと決まってから消す（合言葉の入力を求められた人が、同じコードでやり直せるように）
         ts = datetime.datetime.now(JST).isoformat()
         acc = _account_by_hash(eh)
+        merge_from = None
         if acc:
             target = acc["user_id"]
+            # この端末に別の記録があれば、あとでアカウントの記録へ合流させる（その記録の持ち主の端末で、
+            # まだ別のアドレスに結びついていない記録だけ。他人の記録を取り込めないように）
+            if uid and uid != target and not _account_by_uid(uid) \
+                    and _owns_uid(uid, request.headers.get("X-Device-Token", "")):
+                merge_from = uid
         else:
             # 初めてのアドレス：この端末の記録に結びつける（その記録の持ち主の端末だけ）
             if not ACCOUNT_UI_ENABLED:
@@ -1956,6 +2043,11 @@ def api_account_verify():
     except Exception as e:
         app.logger.error("account verify failed: %s", type(e).__name__)
         return jsonify({"error": "ログインできませんでした。時間をおいてもう一度お試しください。"}), 503
+    if merge_from:
+        try:
+            _merge_records(merge_from, target)
+        except Exception as e:      # 合流に失敗してもログインは止めない（端末の記録はそのまま残っている）
+            app.logger.error("account merge failed: %s", type(e).__name__)
     # 成功しても、このIPの失敗の記録は消さない（自分のアカウントで成功を挟めばロックを避けられてしまうため）。
     return _login_response(target)
 

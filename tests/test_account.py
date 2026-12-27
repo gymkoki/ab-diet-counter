@@ -58,7 +58,9 @@ def _clean():
     for t in ("email_accounts", "email_login_codes", "accounts", "account_pending", "account_reset_codes",
               "member_devices", "gym_roster"):
         _exec(f"DELETE FROM {t}")
-    _exec(f"DELETE FROM daily_b_count WHERE user_id LIKE {m.PH}", ("acc-%",))
+    for t in ("daily_b_count", "daily_weight", "daily_meals", "daily_nutrition", "daily_exercise", "daily_diary",
+              "meal_points", "usage_log", "action_log", "user_profile"):
+        _exec(f"DELETE FROM {t} WHERE user_id LIKE {m.PH}", ("acc-%",))
     m._login_fails.clear()
     m._mail_sends.clear()
 
@@ -345,3 +347,88 @@ def test_old_backup_accounts_are_restored_as_hashes(client):
     assert _q("SELECT COUNT(*) FROM accounts")[0][0] == 0             # 平文は入れない
     src = open(os.path.join(ROOT, "app.py"), encoding="utf-8").read()
     assert "_restore_legacy_accounts(cur, (dump.get(\"tables\") or {}).get(\"accounts\"))" in src
+
+
+# ── 端末の記録を引き継ぐ（オーナー指示 2026-12-27：「データが消えず、しっかりと引き継がれるように」）──
+def _put(sql, params):
+    _exec(sql, params)
+
+
+def test_registering_on_the_current_phone_keeps_everything(client, mails):
+    """今のスマホで登録しても、記録はそのまま（どこにも動かさない）。"""
+    _record("acc-mine", "2026-12-01")
+    _put(f"INSERT INTO meal_points (user_id, date, created_at) VALUES ({m.PH},'2026-12-01','x')", ("acc-mine",))
+    d = _login(client, mails, "acc-mine").get_json()
+    assert d["user_id"] == "acc-mine"
+    assert _q("SELECT COUNT(*) FROM daily_b_count WHERE user_id='acc-mine'")[0][0] == 1
+    assert _q("SELECT COUNT(*) FROM meal_points WHERE user_id='acc-mine'")[0][0] == 1
+
+
+def test_login_on_second_phone_merges_its_records(client, mails):
+    """別のスマホ（別の記録）でログインすると、そのスマホの記録もアカウントへ合流する。同じ日はアカウント側を残す。"""
+    from conftest import unlock_device
+    _record("acc-main", "2026-12-01")
+    _login(client, mails, "acc-main")
+    m._mail_sends.clear()
+    # 2台目のスマホ：12/01（重なる日）と 12/02（アカウントに無い日）の記録、ポイント、解析の回数、ニックネーム
+    _put(f"INSERT INTO daily_b_count (user_id, date, b_count, created_at) VALUES ({m.PH},'2026-12-01',9,'x')", ("acc-phone2",))
+    _put(f"INSERT INTO daily_b_count (user_id, date, b_count, created_at) VALUES ({m.PH},'2026-12-02',4,'x')", ("acc-phone2",))
+    _put(f"INSERT INTO daily_weight (user_id, date, weight, created_at) VALUES ({m.PH},'2026-12-02',60.5,'x')", ("acc-phone2",))
+    _put(f"INSERT INTO meal_points (user_id, date, created_at) VALUES ({m.PH},'2026-12-02','x')", ("acc-phone2",))
+    _put(f"INSERT INTO usage_log (user_id, created_at) VALUES ({m.PH},'2026-12-02T10:00:00')", ("acc-phone2",))
+    _put(f"INSERT INTO user_profile (user_id, display_name, updated_at) VALUES ({m.PH},'はなこ','x')", ("acc-phone2",))
+    tok = unlock_device("acc-phone2", "tok-phone2")
+    d = _login(client, mails, "acc-phone2", token=tok).get_json()
+    assert d["user_id"] == "acc-main"
+    b = dict(_q("SELECT date, b_count FROM daily_b_count WHERE user_id='acc-main'"))
+    assert b["2026-12-02"] == 4                                        # アカウントに無い日は移る
+    assert _q("SELECT weight FROM daily_weight WHERE user_id='acc-main'") == [(60.5,)]
+    assert _q("SELECT COUNT(*) FROM meal_points WHERE user_id='acc-main'")[0][0] == 1
+    assert _q("SELECT COUNT(*) FROM usage_log WHERE user_id='acc-main'")[0][0] >= 1
+    assert _q("SELECT display_name FROM user_profile WHERE user_id='acc-main'") == [("はなこ",)]
+    # 重なった日（12/01）は、2台目の記録も消さずに残す
+    assert _q("SELECT b_count FROM daily_b_count WHERE user_id='acc-phone2' AND date='2026-12-01'") == [(9,)]
+
+
+def test_overlapping_day_keeps_the_account_value(client, mails):
+    from conftest import unlock_device
+    _put(f"INSERT INTO daily_b_count (user_id, date, b_count, created_at) VALUES ({m.PH},'2026-12-05',2,'x')", ("acc-main",))
+    _login(client, mails, "acc-main")
+    m._mail_sends.clear()
+    _put(f"INSERT INTO daily_b_count (user_id, date, b_count, created_at) VALUES ({m.PH},'2026-12-05',7,'x')", ("acc-p2",))
+    tok = unlock_device("acc-p2", "tok-p2")
+    _login(client, mails, "acc-p2", token=tok)
+    assert _q("SELECT b_count FROM daily_b_count WHERE user_id='acc-main' AND date='2026-12-05'") == [(2,)]
+
+
+def test_cannot_pull_someone_elses_records_into_an_account(client, mails):
+    """他人の記録IDを名乗ってログインしても、その記録は取り込まれない（持ち主の端末の通行証が要る）。"""
+    from conftest import unlock_device
+    _login(client, mails, "acc-attacker")
+    m._mail_sends.clear()
+    _put(f"INSERT INTO daily_weight (user_id, date, weight, created_at) VALUES ({m.PH},'2026-12-03',55.0,'x')", ("acc-victim",))
+    unlock_device("acc-victim", "victim-token")
+    _login(client, mails, "acc-victim", token="wrong")
+    assert _q("SELECT COUNT(*) FROM daily_weight WHERE user_id='acc-attacker'")[0][0] == 0
+    assert _q("SELECT COUNT(*) FROM daily_weight WHERE user_id='acc-victim'")[0][0] == 1
+
+
+def test_records_tied_to_another_address_are_not_merged(client, mails):
+    from conftest import unlock_device
+    _login(client, mails, "acc-a")
+    m._mail_sends.clear()
+    tok = unlock_device("acc-b", "tok-b")
+    _login(client, mails, "acc-b", email="other@example.com", token=tok)
+    _put(f"INSERT INTO daily_weight (user_id, date, weight, created_at) VALUES ({m.PH},'2026-12-04',70.0,'x')", ("acc-b",))
+    m._mail_sends.clear()
+    _login(client, mails, "acc-b", token=tok)                       # acc-b は別のアドレスの記録
+    assert _q("SELECT COUNT(*) FROM daily_weight WHERE user_id='acc-a'")[0][0] == 0
+
+
+def test_card_wording_for_gym_members_and_free_note():
+    html = open(os.path.join(ROOT, "templates", "index.html"), encoding="utf-8").read()
+    card = html[html.index('id="account-card"'):html.index("</div>\n  {% endif %}", html.index('id="account-card"'))]
+    assert "ジム会員様として確認できました" in card and "ジム会員様は、" in card
+    assert "（無料）" not in card and "無料でご利用いただけます）" not in card
+    assert ("リオールジムの会員プラン契約をしていない方でも、当面の間は無料でご利用いただけます。"
+            "年末年始にABダイエットの大改定を行っております。（奥松）") in card
