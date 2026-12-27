@@ -191,7 +191,7 @@ def test_card_wording():
 def test_card_is_compact_and_below_record_buttons():
     """オーナー指示 2026-10-19：
     ・「写真を追加」をいちばん上に置き、ポイントのカードはその下（ボタンの下の置き場所へ移す）
-    ・カードは1〜2行（見出し＋今日の朝・昼・夜）。ルールの説明は「？」を押したときだけ出す
+    ・カードは見出し＋今日の朝・昼・夜（2026-12-27 から下にキーラン君シールの1行）。ルールの説明は「？」を押したときだけ出す
     ・「文章で手動入力」「コピーご飯を追加」は点線の枠にしない"""
     html = open(INDEX, encoding="utf-8").read()
     build = re.search(r"function buildPanel\(m\) \{.*?\n\}", html, re.S).group(0)
@@ -244,3 +244,16 @@ def test_report_top5_is_escaped():
                                     "trend": [], "top": [{"rank": 1, "name": "<b>鈴木</b>", "points": 9, "week": 1}]})
     assert "上位5人" in html and "&lt;b&gt;鈴木" in html and "<b>鈴木</b>" not in html
     assert "🥇1位" in html and "9pt" in html
+
+
+def test_card_shows_kieran_sticker_line():
+    """オーナー指示 2026-12-27：100ポイントでキーラン君のシール贈呈を、キーラン君の絵を入れて文字数少なく出す。"""
+    html = open(INDEX, encoding="utf-8").read()
+    card = html[html.index('<div id="meal-points" class="mpt">'):]
+    card = card[:card.index('<div class="mpt-msg"')]
+    assert 'id="mpt-sticker"' in card and "chara-kieran.webp" in card, "キーラン君の絵が無い"
+    fn = re.search(r"function renderMealPoints\(\) \{.*?\n\}", html, re.S).group(0)
+    assert "ptでキーラン君シール贈呈" in fn and "あと${stGoal - pts}pt" in fn
+    # 文字数少なく：1行のひとことは20字以内
+    for t in ("100ptでキーラン君シール贈呈", "キーラン君シール獲得！スタッフへ"):
+        assert len(t) <= 20, t

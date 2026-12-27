@@ -758,6 +758,10 @@
     .mpt .mpt-chip { font-size:14px; font-weight:700; padding:2px 9px; border-radius:999px; background:#fff; border:1px solid #D9D0FB; color:#8B83A8; }
     .mpt .mpt-chip.on { background:#7C5CE0; border-color:#7C5CE0; color:#fff; }
     .mpt .mpt-status { margin-left:auto; font-size:14px; font-weight:700; color:#6B55C9; }
+    .mpt .mpt-sticker { display:flex; align-items:center; gap:8px; margin-top:8px; padding:5px 10px 5px 5px; border-radius:999px; background:#FFF3EC; border:1px solid #FFD3BD; }
+    .mpt .mpt-sticker img { width:30px; height:30px; border-radius:50%; object-fit:cover; flex-shrink:0; }
+    .mpt .mpt-sticker-text { flex:1; min-width:0; font-size:14px; font-weight:800; color:#C2410C; }
+    .mpt .mpt-sticker-left { font-size:13px; font-weight:800; color:#EA580C; white-space:nowrap; }
     .mpt .mpt-msg { display:none; white-space:pre-line; margin-top:8px; padding-top:8px; border-top:1px dashed #D9D0FB; font-size:15px; line-height:1.6; color:#4C3A9E; font-weight:600; }
     .mpt.help-open .mpt-msg { display:block; }
     .mpt .mpt-watch { display:none; width:100%; margin-top:10px; padding:12px; border:none; border-radius:var(--radius-md); background:#7C5CE0; color:#fff; font-size:17px; font-weight:800; cursor:pointer; }
@@ -1020,6 +1024,12 @@
         <span class="mpt-label">今日</span>
         <span class="mpt-today" id="mpt-today"></span>
         <span class="mpt-status" id="mpt-status"></span>
+      </div>
+      <!-- 100ポイントでキーラン君のシール（オーナー指示 2026-12-27：キーラン君を入れて文字数少なく） -->
+      <div class="mpt-sticker" id="mpt-sticker">
+        <img src="/static/chara-kieran.webp?v=1" alt="キーラン君" draggable="false">
+        <span class="mpt-sticker-text" id="mpt-sticker-text">100ptでキーラン君シール贈呈</span>
+        <span class="mpt-sticker-left" id="mpt-sticker-left"></span>
       </div>
       <div class="mpt-msg" id="mpt-msg"></div>
       <button class="mpt-watch" onclick="openSpecialMessage()">🎬 リオールジムからの特別メッセージを見る</button>
@@ -2599,6 +2609,11 @@ function renderMealPoints() {
   const left = MEAL_POINT_SLOTS.length - got.size;
   document.getElementById('mpt-status').textContent =
     earnedToday ? '🎉 今日の1pt獲得' : `あと${left}回で1pt`;
+  // 100ポイントでキーラン君のシール：ひとことと「あと◯pt」だけ（詳しい受け取り方は「？」の中）
+  const stGoal = mp.sticker_goal || 100;
+  document.getElementById('mpt-sticker-text').textContent =
+    pts >= stGoal ? 'キーラン君シール獲得！スタッフへ' : `${stGoal}ptでキーラン君シール贈呈`;
+  document.getElementById('mpt-sticker-left').textContent = pts >= stGoal ? '🎉' : `あと${stGoal - pts}pt`;
   const msg = document.getElementById('mpt-msg');
   // 100ポイント達成者には、受け取り方をいつでも見返せるように出しておく（オーナー指示 2026-11-24）
   const stickerGoal = mp.sticker_goal || 100;
