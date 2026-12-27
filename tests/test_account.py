@@ -59,7 +59,7 @@ def _clean():
               "member_devices", "gym_roster"):
         _exec(f"DELETE FROM {t}")
     for t in ("daily_b_count", "daily_weight", "daily_meals", "daily_nutrition", "daily_exercise", "daily_diary",
-              "meal_points", "usage_log", "action_log", "user_profile"):
+              "meal_points", "usage_log", "action_log", "user_profile", "meal_album", "weight_removed"):
         _exec(f"DELETE FROM {t} WHERE user_id LIKE {m.PH}", ("acc-%",))
     m._login_fails.clear()
     m._mail_sends.clear()
@@ -432,3 +432,31 @@ def test_card_wording_for_gym_members_and_free_note():
     assert "（無料）" not in card and "無料でご利用いただけます）" not in card
     assert ("リオールジムの会員プラン契約をしていない方でも、当面の間は無料でご利用いただけます。"
             "年末年始にABダイエットの大改定を行っております。（奥松）") in card
+
+
+def test_album_stays_with_its_day_when_meals_overlap(client, mails):
+    """同じ日に両方の食事があるときは、別のスマホのアルバムも元の記録に残す（明細と食い違わないように）。"""
+    from conftest import unlock_device
+    _put(f"INSERT INTO daily_meals (user_id, date, payload, created_at) VALUES ({m.PH},'2026-12-06','[]','x')", ("acc-main",))
+    _login(client, mails, "acc-main")
+    m._mail_sends.clear()
+    _put(f"INSERT INTO daily_meals (user_id, date, payload, created_at) VALUES ({m.PH},'2026-12-06','[]','x')", ("acc-p2",))
+    _put(f"INSERT INTO meal_album (user_id, date, item_id, created_at) VALUES ({m.PH},'2026-12-06','i-1','x')", ("acc-p2",))
+    _put(f"INSERT INTO meal_album (user_id, date, item_id, created_at) VALUES ({m.PH},'2026-12-07','i-2','x')", ("acc-p2",))
+    tok = unlock_device("acc-p2", "tok-p2")
+    _login(client, mails, "acc-p2", token=tok)
+    assert _q("SELECT date FROM meal_album WHERE user_id='acc-p2'") == [("2026-12-06",)]   # 重なった日は残す
+    assert _q("SELECT date FROM meal_album WHERE user_id='acc-main'") == [("2026-12-07",)]  # 無い日は移す
+    _exec(f"DELETE FROM meal_album WHERE user_id LIKE {m.PH}", ("acc-%",))
+
+
+def test_merge_does_not_bring_back_a_removed_weight(client, mails):
+    from conftest import unlock_device
+    _login(client, mails, "acc-main")
+    m._mail_sends.clear()
+    _put(f"INSERT INTO weight_removed (user_id, date, weight, removed_at) VALUES ({m.PH},'2026-12-08',89.0,'x')", ("acc-main",))
+    _put(f"INSERT INTO daily_weight (user_id, date, weight, created_at) VALUES ({m.PH},'2026-12-08',89.0,'x')", ("acc-p2",))
+    tok = unlock_device("acc-p2", "tok-p2")
+    _login(client, mails, "acc-p2", token=tok)
+    assert _q("SELECT COUNT(*) FROM daily_weight WHERE user_id='acc-main'")[0][0] == 0
+    _exec(f"DELETE FROM weight_removed WHERE user_id LIKE {m.PH}", ("acc-%",))

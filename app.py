@@ -1913,6 +1913,17 @@ def _merge_records(src, dst):
                                     [dst] + params)
                         if cur.fetchone():
                             continue            # アカウント側に同じ日の記録がある：どちらも消さずに残す
+                        if tbl == "meal_album":
+                            # 食事の明細（daily_meals）を移さない日は、アルバムも元の記録に残す（明細と食い違うと、
+                            # アカウント側で保存したときに移したアルバムが消されるため。Codex 指摘 2026-12-27）
+                            cur.execute(f"SELECT 1 FROM daily_meals WHERE user_id={PH} AND date={PH} "
+                                        f"UNION SELECT 1 FROM meal_album WHERE user_id={PH} AND date={PH}",
+                                        (dst, rec["date"], dst, rec["date"]))
+                            if cur.fetchone():
+                                continue
+                        if tbl == "daily_weight" and (_is_removed_weight(cur, dst, rec["date"], rec["weight"])
+                                                      or _is_removed_weight(cur, src, rec["date"], rec["weight"])):
+                            continue            # 運営が入力ミスとして消した体重は戻さない（Codex 指摘 2026-12-27）
                         use = [c for c in cols if c != "id"]
                         vals = [dst if c == "user_id" else rec[c] for c in use]
                         cur.execute(f"INSERT INTO {tbl} ({', '.join(use)}) VALUES ({', '.join([PH] * len(use))})", vals)
