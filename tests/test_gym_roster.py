@@ -252,3 +252,16 @@ def test_db_error_does_not_block(billing_on, monkeypatch):
     assert m._billing_blocked("u-any") is None
     with m.app.test_client() as c:
         assert c.get("/api/billing/status?user_id=u-any").get_json()["required"] is False
+
+
+def test_roster_never_turns_part_of_a_cell_into_another_address():
+    """「o'connor@…」を「connor@…」に切り出して別人を無料にしない。日本語がくっついたかたまりは取らない（Codex 指摘 2026-12-27）。"""
+    rows = [["メール"], ["o'connor@example.com"], ["メールjiro@example.net"], ["mailto:taro@example.com"],
+            ["花子 <hanako@example.com>, 次郎;jiro2@example.org"]]
+    with m.app.test_client() as c:
+        r = _upload(c, _xlsx(rows))
+    assert r.status_code == 200
+    got = set(_roster())
+    want = {m._email_hash(e) for e in ("o'connor@example.com", "taro@example.com", "hanako@example.com", "jiro2@example.org")}
+    assert got == want
+    assert m._email_hash("connor@example.com") not in got and m._email_hash("jiro@example.net") not in got

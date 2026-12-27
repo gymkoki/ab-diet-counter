@@ -1820,14 +1820,17 @@ def _code_ok(code, code_hash):
 def api_account_status():
     """この端末（user_id）が登録済みか、ジム会員として照合できたか。メールアドレスは持っていないので返さない。"""
     uid = (request.args.get("user_id") or "").strip()
+    token = (request.headers.get("X-Device-Token") or request.args.get("token") or "").strip()
     try:
         acc = _account_by_uid(uid)
         gym = bool(acc) and _is_gym_member(uid)
     except Exception as e:
         app.logger.warning("account status failed: %s", type(e).__name__)
         return jsonify({"error": "読み込みに失敗しました"}), 503
-    return jsonify({"registered": bool(acc), "gym": gym, "enabled": ACCOUNT_UI_ENABLED,
-                    "ready": bool(_email_key())})
+    # 登録済みの記録でも、この端末が通行証を持っていなければログインの欄を出す
+    # （連携コードで記録だけ切り替えた端末など。Codex 指摘 2026-12-27）
+    return jsonify({"registered": bool(acc), "this_device": bool(acc) and _is_unlocked(uid, token),
+                    "gym": gym, "enabled": ACCOUNT_UI_ENABLED, "ready": bool(_email_key())})
 
 
 @app.route("/api/account/code", methods=["POST"])
@@ -1914,10 +1917,9 @@ def api_account_verify():
                     conn.commit()
                     _login_fail(ip)
                     return bad
-                cur.execute(f"DELETE FROM email_login_codes WHERE email_hash={PH}", (eh,))
-                conn.commit()
             finally:
                 conn.close()
+        # コードは、ログイン・登録が成り立つと決まってから消す（合言葉の入力を求められた人が、同じコードでやり直せるように）
         ts = datetime.datetime.now(JST).isoformat()
         acc = _account_by_hash(eh)
         if acc:
@@ -1940,6 +1942,9 @@ def api_account_verify():
             conn = _get_conn()
             try:
                 cur = conn.cursor()
+                cur.execute(f"DELETE FROM email_login_codes WHERE email_hash={PH}", (eh,))
+                if not cur.rowcount:
+                    return bad          # 同時に送られた同じコードは1回だけ使える
                 if acc:
                     cur.execute(f"UPDATE email_accounts SET last_login_at={PH} WHERE email_hash={PH}", (ts, eh))
                 else:
@@ -9783,6 +9788,34 @@ def download_backup():
     )
 
 
+def _restore_legacy_accounts(cur, old):
+    """古いバックアップの accounts（平文のメール＋パスワード）を、メールのハッシュだけの email_accounts に直して入れる。
+    平文のアドレス・パスワードはDBに入れない。鍵が無ければ何も入れない（あとで移せないため、その旨を返す）。"""
+    if not isinstance(old, dict) or "columns" not in old:
+        return None
+    cols, rows = old["columns"], old.get("rows", [])
+    if not _email_key():
+        return {"rows_in_backup": len(rows), "inserted": 0,
+                "note": "EMAIL_HASH_KEY が未設定のため、メールアドレスの対応は戻していません"}
+    if "email" not in cols or "user_id" not in cols:
+        return None
+    ie, iu = cols.index("email"), cols.index("user_id")
+    ic = cols.index("created_at") if "created_at" in cols else None
+    inserted = 0
+    for row in rows:
+        try:
+            eh = _email_hash(row[ie])
+            cur.execute(f"SELECT 1 FROM email_accounts WHERE email_hash={PH} OR user_id={PH}", (eh, row[iu]))
+            if cur.fetchone():
+                continue
+            cur.execute(f"INSERT INTO email_accounts (email_hash, user_id, created_at, last_login_at) VALUES ({PH},{PH},{PH},NULL)",
+                        (eh, row[iu], (row[ic] if ic is not None else None) or datetime.datetime.now(JST).isoformat()))
+            inserted += 1
+        except Exception:
+            pass
+    return {"rows_in_backup": len(rows), "inserted": inserted}
+
+
 @app.route(f"{ADMIN_BASE}/restore", methods=["GET"])
 @_admin_required
 def restore_page():
@@ -9870,6 +9903,11 @@ def restore_backup():
                 except Exception:
                     pass
             result[tbl] = {"rows_in_backup": len(rows), "inserted": inserted}
+        # 2026-12-27 より前のバックアップには、平文のメールの accounts が入っている。平文のままは戻さず、
+        # メールのハッシュの形（email_accounts）に直して戻す（Codex 指摘 2026-12-27：戻さないとログインしても元の記録に戻れない）。
+        legacy = _restore_legacy_accounts(cur, (dump.get("tables") or {}).get("accounts"))
+        if legacy:
+            result["accounts→email_accounts"] = legacy
         conn.commit()
     finally:
         conn.close()
@@ -11347,7 +11385,10 @@ def _billing_blocked(uid):
 # ══════════════════════════════════════════════════════════════
 GYM_ROSTER_META_KEY = "gym-roster-meta"
 GYM_ROSTER_MAX_BYTES = 5 * 1024 * 1024
-_EMAIL_FIND_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+# セルの文字を区切る記号（空白・カンマ・セミコロン・コロン・かっこ・読点など）。アドレスの一部を切り出して
+# 別人のアドレスにしないよう、区切った「ひとかたまり」全体がアドレスのときだけ取る（Codex 指摘 2026-12-27）。
+_ROSTER_SPLIT_RE = re.compile(r"[\s,;:<>()\[\]{}\"「」『』【】、，；。]+")
+_ROSTER_ASCII_RE = re.compile(r"^[\x21-\x7e]+$")
 
 
 def _is_gym_member(uid):
@@ -11396,9 +11437,13 @@ def _roster_emails(filename, raw):
                 continue
     found = set()
     for t in texts:
-        for m in _EMAIL_FIND_RE.findall(unicodedata.normalize("NFKC", t)):
-            e = _norm_email(m)
-            if _valid_email(e):
+        for tok in _ROSTER_SPLIT_RE.split(unicodedata.normalize("NFKC", t)):
+            tok = tok.strip().strip(".")
+            if tok.lower().startswith("mailto:"):
+                tok = tok[7:]
+            e = _norm_email(tok)
+            # 日本語の文字がくっついたかたまり（例：「メールjiro@…」）は、どこからがアドレスか分からないので取らない
+            if "@" in e and _ROSTER_ASCII_RE.match(e) and _valid_email(e):
                 found.add(e)
     return found
 

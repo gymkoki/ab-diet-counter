@@ -2051,13 +2051,15 @@ function _maskEmail(email) {
 async function loadAccountStatus() {
   if (!document.getElementById('account-card')) return;   // 会員に案内するまで画面に出さない（2026-11-15）
   try {
-    const r = await fetch(`/api/account/status?user_id=${encodeURIComponent(USER_ID)}`);
+    const r = await fetch(`/api/account/status?user_id=${encodeURIComponent(USER_ID)}`, { headers: memberHeaders() });
     if (!r.ok) return;
     const d = await r.json();
     const reg = document.getElementById('account-registered');
     const form = document.getElementById('account-login-form');
-    if (reg) reg.style.display = d.registered ? '' : 'none';
-    if (form) form.style.display = d.registered ? 'none' : '';
+    // 登録済みでも、この端末が通行証を持っていなければログインの欄を出す（連携コードで記録だけ切り替えた端末など）
+    const ok = d.registered && d.this_device !== false;
+    if (reg) reg.style.display = ok ? '' : 'none';
+    if (form) form.style.display = ok ? 'none' : '';
     const gym = document.getElementById('account-gym');
     if (gym) gym.style.display = (d.registered && d.gym) ? '' : 'none';
     let hint = '';

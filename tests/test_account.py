@@ -302,3 +302,46 @@ def test_admin_sees_account_count(client, mails):
     _login(client, mails, "acc-1")
     d = client.get("/api/admin/member-gate", headers=ADMIN).get_json()
     assert d["accounts"] == 1
+
+
+# ── Codex の指摘（2026-12-27）への対応 ────────────────────────
+def test_code_survives_until_registration_is_allowed(client, mails, monkeypatch):
+    """合言葉の入力を求められても、同じコードでやり直せる（コードを先に消さない）。"""
+    from conftest import unlock_device
+    monkeypatch.setattr(m, "MEMBER_GATE_START", "2020-01-01")
+    client.post("/api/account/code", json={"email": EMAIL})
+    code = _code(mails)
+    r = client.post("/api/account/verify", json={"user_id": "acc-1", "email": EMAIL, "code": code})
+    assert r.status_code == 403 and r.get_json().get("unlock_required")
+    tok = unlock_device("acc-1", "tok-1")                         # 合言葉を入れた
+    r = client.post("/api/account/verify", json={"user_id": "acc-1", "email": EMAIL, "code": code},
+                    headers={"X-Device-Token": tok})
+    assert r.status_code == 200 and r.get_json()["user_id"] == "acc-1"
+
+
+def test_registered_record_without_pass_still_shows_login(client, mails):
+    """連携コードなどで記録だけ切り替えた端末（通行証なし）には、ログインの欄を出す。"""
+    tok = _login(client, mails, "acc-1").get_json()["token"]
+    own = client.get("/api/account/status?user_id=acc-1", headers={"X-Device-Token": tok}).get_json()
+    other = client.get("/api/account/status?user_id=acc-1").get_json()
+    assert own["registered"] and own["this_device"] is True
+    assert other["registered"] and other["this_device"] is False
+    html = open(os.path.join(ROOT, "templates", "index.html"), encoding="utf-8").read()
+    assert "d.this_device !== false" in html
+
+
+def test_old_backup_accounts_are_restored_as_hashes(client):
+    old = {"columns": ["email", "user_id", "password_hash", "created_at", "updated_at"],
+           "rows": [["Old@Example.com", "acc-restored", "pbkdf2:x", "2026-11-20", "2026-11-20"]]}
+    conn = m._get_conn()
+    try:
+        cur = conn.cursor()
+        res = m._restore_legacy_accounts(cur, old)
+        conn.commit()
+    finally:
+        conn.close()
+    assert res["inserted"] == 1
+    assert _q("SELECT email_hash, user_id FROM email_accounts") == [(m._email_hash("old@example.com"), "acc-restored")]
+    assert _q("SELECT COUNT(*) FROM accounts")[0][0] == 0             # 平文は入れない
+    src = open(os.path.join(ROOT, "app.py"), encoding="utf-8").read()
+    assert "_restore_legacy_accounts(cur, (dump.get(\"tables\") or {}).get(\"accounts\"))" in src
