@@ -488,3 +488,9 @@ def test_meal_details_stay_when_the_account_already_has_an_album_that_day(client
     assert _q("SELECT COUNT(*) FROM daily_meals WHERE user_id='acc-main' AND date='2026-12-10'")[0][0] == 0
     assert _q("SELECT COUNT(*) FROM daily_meals WHERE user_id='acc-p2' AND date='2026-12-10'")[0][0] == 1
     assert _q("SELECT item_id FROM meal_album WHERE user_id='acc-main'") == [("a-1",)]
+
+
+def test_registration_is_open_by_default():
+    """2026-12-27 から受付中（既定でオン。環境変数 ACCOUNT_UI_ENABLED=0 で止められる）。"""
+    src = open(os.path.join(ROOT, "app.py"), encoding="utf-8").read()
+    assert 'os.environ.get("ACCOUNT_UI_ENABLED", "1").strip() != "0"' in src
