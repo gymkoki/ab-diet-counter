@@ -8895,42 +8895,7 @@ def _build_report_html(target_date: str) -> str:
     <div style="font-size:13px;margin-top:6px;opacity:.88">対象日: {target_date}</div>
   </div>
   <div style="background:#fff;padding:24px;border-radius:0 0 14px 14px">
-    <!-- 1. 利用統計 -->
-    <div style="font-size:14px;font-weight:800;color:#374151;border-left:4px solid #FF6B35;padding-left:10px;margin-bottom:14px">
-      📊 利用統計（{target_date}）
-    </div>
-    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px">
-      <div style="flex:1;min-width:130px;background:#F9FAFB;border-radius:10px;padding:14px;text-align:center">
-        <div style="font-size:11px;color:#6B7280;font-weight:700">デイリー利用者</div>
-        <div style="font-size:30px;font-weight:900;color:#FF6B35">{daily_users}</div>
-        <div style="font-size:11px;color:#9CA3AF">ユーザー</div>
-      </div>
-      <div style="flex:1;min-width:130px;background:#F9FAFB;border-radius:10px;padding:14px;text-align:center">
-        <div style="font-size:11px;color:#6B7280;font-weight:700">食事分析回数</div>
-        <div style="font-size:30px;font-weight:900;color:#FF6B35">{daily_analyses}</div>
-        <div style="font-size:11px;color:#9CA3AF">回</div>
-      </div>
-      <div style="flex:1;min-width:130px;background:#F9FAFB;border-radius:10px;padding:14px;text-align:center">
-        <div style="font-size:11px;color:#6B7280;font-weight:700">推定API費用</div>
-        <div style="font-size:30px;font-weight:900;color:#FF6B35">¥{est_cost}</div>
-        <div style="font-size:11px;color:#9CA3AF">¥{COST_PER_ANALYSIS_JPY}/回</div>
-      </div>
-    </div>
-
-    <!-- 食事記録 -->
-    <div style="font-size:13px;font-weight:700;color:#6B7280;margin-bottom:8px">食事記録（{target_date}）</div>
-    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px">
-      <div style="flex:1;min-width:130px;background:#F9FAFB;border-radius:10px;padding:14px;text-align:center">
-        <div style="font-size:11px;color:#6B7280;font-weight:700">記録件数</div>
-        <div style="font-size:26px;font-weight:900;color:#FF6B35">{meal_count}</div>
-        <div style="font-size:11px;color:#9CA3AF">📸{meal_photo} / 📝{meal_text}</div>
-      </div>
-      <div style="flex:1;min-width:130px;background:#F9FAFB;border-radius:10px;padding:14px;text-align:center">
-        <div style="font-size:11px;color:#6B7280;font-weight:700">記録した人数</div>
-        <div style="font-size:26px;font-weight:900;color:#FF6B35">{len(meal_users)}</div>
-        <div style="font-size:11px;color:#9CA3AF">ユーザー</div>
-      </div>
-    </div>
+    <!-- 「利用統計」と「食事記録」のカードはオーナー指示（2026-12-27）で削除した（メール版と同じ）。戻さないこと。 -->
 
     <!-- 2. Bカウント推移 -->
     <div style="font-size:14px;font-weight:800;color:#374151;border-left:4px solid #FF6B35;padding-left:10px;margin-bottom:14px">

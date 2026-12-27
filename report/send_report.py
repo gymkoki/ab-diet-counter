@@ -1289,46 +1289,9 @@ def build_html(data: dict, credit=None, photo_section="", revenue=None) -> str:
     <!-- 「Claude Code に頼める改善案」はオーナー指示（2026-10-01）でレポートから外した。
          毎回の提案の質が低く、読む時間の無駄になっていたため。戻さないこと。 -->
 
-    <!-- ① 利用統計 -->
-    <div class="section">
-      <h2>📊 1. 利用統計 &amp; 食事記録（{rdate}）</h2>
-      <div class="kpi-row">
-        <div class="kpi">
-          <div class="kpi-lbl">デイリー利用者数</div>
-          <div class="kpi-val">{data['daily_users']}</div>
-          <div class="kpi-sub">ユーザー</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-lbl">食事分析回数</div>
-          <div class="kpi-val">{data['daily_analyses']}</div>
-          <div class="kpi-sub">（写真＋テキスト合計）</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-lbl">推定API費用</div>
-          <div class="kpi-val">¥{data['est_cost_jpy']:,}</div>
-          <div class="kpi-sub">¥{data['cost_per_analysis']}/回</div>
-        </div>
-      </div>
-
-      <!-- 食事記録 -->
-      <div style="margin-top:16px">
-        <div style="font-size:12px;font-weight:700;color:#6B7280;margin-bottom:6px">
-          食事記録（📸=写真 / 📝=テキスト）
-        </div>
-        <div class="kpi-row">
-          <div class="kpi">
-            <div class="kpi-lbl">記録件数</div>
-            <div class="kpi-val" style="font-size:22px">{meal['count']}</div>
-            <div class="kpi-sub">📸{meal['photo']} / 📝{meal['text']}</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-lbl">記録した人数</div>
-            <div class="kpi-val" style="font-size:22px">{meal['users']}</div>
-            <div class="kpi-sub">ユーザー</div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <!-- 最初の欄（利用者数・解析回数・推定API費用と、食事の記録件数・人数のカード）は
+         オーナー指示（2026-12-27「この箇所はいらない」）で削除した。API費用は最上部のコストのカードにある。戻さないこと。
+         tests/test_report_usage_stats_removed.py が回帰を検知する。 -->
 
     <!-- 🍬 お菓子・スイーツ・ジュースの特別ルールの適用人数（オーナー依頼 2026-10-07） -->
     {_sweet_rule_section(data.get("sweet_rule"))}
