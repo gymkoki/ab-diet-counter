@@ -18,8 +18,8 @@ def test_credit_section_is_placed_first_in_body():
     src = _read(REPORT)
     body_at = src.index('<div class="body">')
     credit_at = src.index("{credit_section}", body_at)
-    stats_at = src.index("1. 利用統計", body_at)
-    assert credit_at < stats_at, "クレジット状況が利用統計より下にあります"
+    stats_at = src.index("2. 体重", body_at)
+    assert credit_at < stats_at, "クレジット状況が本文の文章より下にあります"
 
 
 def test_credit_section_appears_only_once():

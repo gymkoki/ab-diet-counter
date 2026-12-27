@@ -65,6 +65,10 @@
   「重複しているデータがあるので全部消して」）。利用者数・解析回数・記録件数は「1. 利用統計」の数字、
   APIの費用は最上部のコストのカードに出ている。`chart_usage`・`chart_credit`・`_daily_cost_yen` は
   関数ごと削除した。**戻さないこと。**
+- **2026-12-27：「📊 1. 利用統計 & 食事記録」の欄も削除した**（オーナー指示：「この箇所はいらないので削除して」）。
+  デイリー利用者数・食事分析回数・推定API費用・記録件数（📸/📝）・記録した人数のカード。メール版とアプリ内テスト送信版
+  （`_build_report_html`）の両方から消した。API費用は最上部のコストのカード。サーバーの `daily_users` などのデータは残す。
+  **戻さないこと**（`tests/test_report_usage_stats_removed.py` が回帰を検知する）。
 - サーバーの `daily_*_trend` と `_daily_record_trend`（記録件数・記録した人数の30日推移。KPIと同じ数え方で、
   明細 `daily_meals` が消えた日は `daily_nutrition` → `action_log` を人ごとに合わせて補う）はデータとして残してある。
 - `tests/test_report_usage_chart.py` が回帰を検知する。
