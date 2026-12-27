@@ -70,3 +70,14 @@ def test_no_late_const_for_thresholds():
     """updateDailyTotal は読み込み中にも呼ばれるので、しきい値を後ろの const にしない。"""
     for name in ("GOAL_UNDER_CHECK_HOUR", "GOAL_UNDER_RATIO", "PROTEIN_OVER_RATIO"):
         assert f"const {name}" not in HTML
+
+
+def test_b_total_is_a_meter_row_without_emoji():
+    """今日のB合計もタンパク質・野菜と同じ1行＋横棒。大きな数字と絵文字は出さない（オーナー指示 2026-12-27）。"""
+    assert 'class="daily-total-bar"' not in HTML and "daily-total-num" not in HTML
+    m = re.search(r'<div class="goal-meter" id="gm-b"[^>]*>.*?</div>\s*</div>', HTML, re.S)
+    assert m and 'id="daily-total-count"' in m.group(0) and 'id="daily-total-label"' in m.group(0)
+    assert "hidden" not in m.group(0).split(">", 1)[0]
+    for e in ("🍽️", "🥩", "🥗"):
+        head = HTML[HTML.index('<div class="goal-meters"'):HTML.index('id="ex-deduct-bar"')]
+        assert e not in head
