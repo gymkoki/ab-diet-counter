@@ -81,3 +81,10 @@ def test_b_total_is_a_meter_row_without_emoji():
     for e in ("🍽️", "🥩", "🥗"):
         head = HTML[HTML.index('<div class="goal-meters"'):HTML.index('id="ex-deduct-bar"')]
         assert e not in head
+
+
+def test_three_columns_and_no_alert_without_records():
+    """オーナー指示 2026-12-28：3つを横に並べる。記録0件でも出すが、赤い知らせは記録がある日だけ。"""
+    assert "grid-template-columns: repeat(3, minmax(0, 1fr))" in HTML
+    assert "const judge = recordCount > 0;" in HTML
+    assert "judge && goalAlertKind('protein'" in HTML and "judge && goalAlertKind('veg'" in HTML
