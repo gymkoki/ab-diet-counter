@@ -424,10 +424,12 @@ KABOCHA_KCAL_PER_G = 0.9
 KABOCHA_PIECE_G = 35
 KABOCHA_KOBACHI_G = 100
 _KABOCHA_RE = re.compile(r"かぼちゃ|カボチャ|南瓜")
-_KABOCHA_ONLY_REST_RE = re.compile(
-    r"[0-9.／/〜~約程度切れ個枚gグラム分の小中大きめさ（）()\s・、,×xX]|小鉢|煮物|煮付け|煮つけ|含め煮|甘煮|うま煮|"
-    r"煮|蒸し|焼き|グリル|ロースト|ゆで|茹で|塩|冷凍|皮付き|皮つき|皮|ほくほく|西洋|日本|坊ちゃん|"
-    r"一口大|カット|スライス|角切り|切り")
+# 複数文字の語を**先に**取り除く（1文字の文字クラスが「グリル」の「グ」や「小鉢」の「小」を先に消して、
+# 「リル」「鉢」が残ってしまわないように。Codex 指摘）。
+_KABOCHA_ONLY_WORDS_RE = re.compile(
+    r"小鉢|大盛り|大盛|大きめ|小さめ|程度|グラム|煮物|煮付け|煮つけ|含め煮|甘煮|うま煮|蒸し|焼き|グリル|ロースト|"
+    r"ゆで|茹で|冷凍|皮付き|皮つき|ほくほく|西洋|日本|坊ちゃん|一口大|カット|スライス|角切り|切れ|切り")
+_KABOCHA_ONLY_REST_RE = re.compile(r"[0-9.／/〜~約個枚g分の小中大煮塩皮（）()\s・、,×xX]")
 
 
 def _is_kabocha_only(name):
@@ -435,21 +437,29 @@ def _is_kabocha_only(name):
     text = unicodedata.normalize("NFKC", str(name or ""))
     if not _KABOCHA_RE.search(text):
         return False
-    return not _KABOCHA_ONLY_REST_RE.sub("", _KABOCHA_RE.sub("", text))
+    rest = _KABOCHA_ONLY_WORDS_RE.sub("", _KABOCHA_RE.sub("", text))
+    return not _KABOCHA_ONLY_REST_RE.sub("", rest)
 
 
 def _kabocha_grams(text):
-    """「120g」「4切れ」「小鉢」から重さ(g)を読む。読めなければ None。"""
+    """「120g」「4切れ」「小鉢」から重さ(g)を読む。読めなければ None。
+    量ボタン（setFoodQty）が amount の最後に付ける「×2」「×0.5」の倍率も掛ける
+    （訂正の再計算で、量ボタンで直した量が元に戻らないように。Codex 指摘）。"""
     import unicodedata
     t = unicodedata.normalize("NFKC", str(text or ""))
+    factor = 1.0
+    mf = re.search(r"[×xX]\s*(\d+(?:\.\d+)?)\s*$", t)
+    if mf:
+        factor = float(mf.group(1)) or 1.0
+        t = t[:mf.start()]
     mm = re.search(r"(\d+(?:\.\d+)?)\s*(?:g|グラム)", t)
     if mm:
-        return float(mm.group(1))
+        return float(mm.group(1)) * factor
     mm = re.search(r"(\d+(?:\.\d+)?)\s*切れ", t)
     if mm:
-        return float(mm.group(1)) * KABOCHA_PIECE_G
+        return float(mm.group(1)) * KABOCHA_PIECE_G * factor
     if "小鉢" in t:
-        return float(KABOCHA_KOBACHI_G) * (1.5 if "大盛" in t else 1.0)
+        return float(KABOCHA_KOBACHI_G) * (1.5 if "大盛" in t else 1.0) * factor
     return None
 
 

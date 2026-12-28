@@ -31,6 +31,11 @@ def _food(name, category="A", b=0, kcal=100, amount="", reason=""):
     ("南瓜の含め煮", "4切れ", 0.5),          # 140g → 126kcal → B0.5
     ("かぼちゃの煮物", "120g", 0.5),         # 108kcal → B0.5（STEP2 の100kcalの境目）
     ("かぼちゃ", "500g", 2),                 # 450kcal → B2
+    ("かぼちゃのグリル", "150g", 0.5),       # 「グリル」の「グ」を文字クラスが先に消さない
+    ("かぼちゃの煮物（小鉢）", "", 0),       # 「小鉢」の「小」を先に消さない
+    ("かぼちゃの煮物（小鉢大盛り）", "", 0.5),
+    ("かぼちゃの煮物", "3切れ ×2", 0.5),     # 量ボタンの2倍：210g → 189kcal → B0.5
+    ("かぼちゃの煮物", "5切れ ×0.5", 0),     # 量ボタンの0.5倍
 ])
 @pytest.mark.parametrize("ai_category,ai_b,ai_kcal", [("A", 0, 90), ("B", 0.5, 130), ("B", 0, 110)])
 def test_same_amount_gives_same_result(name, amount, expected_b, ai_category, ai_b, ai_kcal):
@@ -106,3 +111,10 @@ def test_prompt_fixes_kabocha_as_b():
     p = m.ANALYSIS_PROMPT
     assert "かぼちゃ【必ずB食材として扱う・A食材にしない】" in p
     assert "〜110g）→ B0" in p and "110〜220g）→ B0.5" in p and "220〜440g）→ B1" in p
+
+
+def test_qty_button_survives_reanalyze_sanitize():
+    """量ボタンで2倍にした項目を、訂正の再計算で安全網がもう一度通っても元の量に戻さない。"""
+    foods = [_food("かぼちゃの煮物", "B", 0.5, 188, "3切れ ×2")]
+    m._sanitize_kabocha(foods)
+    assert foods[0]["b_count"] == 0.5
