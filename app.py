@@ -459,7 +459,9 @@ def _kabocha_grams(text):
     if mm:
         return float(mm.group(1)) * KABOCHA_PIECE_G * factor
     if "小鉢" in t:
-        return float(KABOCHA_KOBACHI_G) * (1.5 if "大盛" in t else 1.0) * factor
+        mk = re.search(r"小鉢\s*(\d+(?:\.\d+)?)\s*(?:個|杯|皿|つ)?", t)
+        bowls = float(mk.group(1)) if mk and float(mk.group(1)) > 0 else 1.0
+        return float(KABOCHA_KOBACHI_G) * bowls * (1.5 if "大盛" in t else 1.0) * factor
     return None
 
 

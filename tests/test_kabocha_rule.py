@@ -36,6 +36,8 @@ def _food(name, category="A", b=0, kcal=100, amount="", reason=""):
     ("かぼちゃの煮物（小鉢大盛り）", "", 0.5),
     ("かぼちゃの煮物", "3切れ ×2", 0.5),     # 量ボタンの2倍：210g → 189kcal → B0.5
     ("かぼちゃの煮物", "5切れ ×0.5", 0),     # 量ボタンの0.5倍
+    ("かぼちゃの煮物", "小鉢2個", 0.5),       # 200g → 180kcal → B0.5
+    ("かぼちゃの煮物", "小鉢3個", 1),         # 300g → 270kcal → B1
 ])
 @pytest.mark.parametrize("ai_category,ai_b,ai_kcal", [("A", 0, 90), ("B", 0.5, 130), ("B", 0, 110)])
 def test_same_amount_gives_same_result(name, amount, expected_b, ai_category, ai_b, ai_kcal):
