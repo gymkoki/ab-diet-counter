@@ -72,7 +72,7 @@ def test_cards_are_big_enough_to_tap():
     grid = re.search(r"\.rec-grid \{([^}]*)\}", html).group(1)
     card = re.search(r"\.rec-card \{([^}]*)\}", html).group(1)
     assert "grid-template-columns:1fr 1fr" in grid
-    assert "min-height:120px" in card, "カードが小さいとタップしにくい"
+    assert "min-height:72px" in card, "カードが小さいとタップしにくい"
 
 
 def test_photo_card_is_the_main_action():
@@ -89,7 +89,7 @@ def test_photo_card_is_the_main_action():
     html = _html()
     css = re.search(r"\.rec-card\.rec-primary \{([^}]*)\}", html).group(1)
     assert "grid-column:1 / -1" in css, "横幅いっぱいになっていない"
-    assert "min-height:132px" in css, "他のカードより大きくなっていない"
+    assert "min-height:84px" in css, "他のカードより大きくなっていない"
 
 
 def test_manual_submenu_is_gone():

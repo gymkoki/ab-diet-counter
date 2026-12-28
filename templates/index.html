@@ -17,7 +17,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ABダイエット">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
-  <meta name="theme-color" content="#FF6B35">
+  <meta name="theme-color" content="#F6F4F1">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -34,27 +34,40 @@
     button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 
     /* ── ヘッダー ── */
-    header { background: linear-gradient(165deg, #FF7A47 0%, #F1500E 100%); color: white; padding: 12px 16px 0; text-align: center; }
+    /* 帯は背景と同じ色にして、オレンジの面は「写真を追加」だけにする（すっきり化 2026-12-28） */
+    header { background: var(--bg); color: var(--text); padding: 12px 16px 0; text-align: center; }
     /* 履歴・キャラ・設定ではB合計などの中身を隠し、上部に細いオレンジのラインだけ残す */
-    header.compact { padding: 0; height: 14px; }
+    header.compact { padding: 0; height: 14px; background: linear-gradient(165deg, #FF7A47 0%, #F1500E 100%); }
     header.compact > * { display: none; }
     .header-title { font-size:18px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; padding-bottom: 10px; opacity: 0.95; }
 
     /* ── 目標に対する進み具合の横棒（オーナー指示 2026-12-27） ── */
-    /* 今日のB合計もタンパク質・野菜と同じ形の1行＋横棒（オーナー指示 2026-12-27：大きな数字・絵文字は出さない） */
-    .goal-meters { background: rgba(255,255,255,0.14); backdrop-filter: blur(4px); border-radius: 16px 16px 0 0; margin-top: 2px; padding: 12px 18px 12px; display: flex; flex-direction: column; gap: 9px; text-align: left; }
+    /* B合計・タンパク質・野菜を横に3つ並べる（オーナー指示 2026-12-28：新しいデザインにする）。
+       各列は上から 名前 → 数字 → 棒 → 目標 → 赤い知らせ（多すぎ・少なすぎのときだけ） */
+    .goal-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 4px 4px 8px; text-align: left; }
+    .goal-meter { display: flex; flex-direction: column; min-width: 0; }
     .goal-meter[hidden] { display: none; }
-    .gm-head { display: flex; align-items: baseline; gap: 6px; font-size: 15px; font-weight: 700; }
-    .gm-name { flex: 1; min-width: 0; white-space: nowrap; }
-    .gm-val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
-    .gm-tgt { font-size: 13px; font-weight: 600; opacity: 0.85; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .gm-track { position: relative; height: 8px; margin-top: 4px; border-radius: 999px; background: rgba(255,255,255,0.28); overflow: hidden; }
-    .gm-zone { position: absolute; top: 0; bottom: 0; background: rgba(255,255,255,0.30); }
-    .gm-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: #FFF; transition: width 0.3s ease; }
-    .gm-alert { display: none; flex: none; background: #FFF; color: #DC2626; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+    .gm-head { display: contents; }
+    .gm-name { order: 1; font-size: 14px; font-weight: 700; color: #6F6862; white-space: nowrap; }
+    .gm-val { display: block; font-size: 24px; font-weight: 800; line-height: 1.3; color: var(--text); font-variant-numeric: tabular-nums; }
+    .gm-track { order: 2; position: relative; height: 7px; border-radius: 999px; background: #E6E1DA; overflow: hidden; }
+    .gm-zone { position: absolute; top: 0; bottom: 0; background: #FFCDB8; }
+    .gm-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--primary); transition: width 0.3s ease; }
+    .gm-tgt { order: 3; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: #6F6862; font-variant-numeric: tabular-nums; }
+    .gm-alert { order: 4; display: none; align-self: flex-start; margin-top: 4px; background: #FDE8E8; color: #B91C1C; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
     .goal-meter.alert .gm-alert { display: inline-block; }
-    .goal-meter.alert .gm-fill { background: #B91C1C; }
-    .goal-meter.alert .gm-track { background: rgba(255,255,255,0.85); }
+    .goal-meter.alert .gm-fill { background: #DC2626; }
+    .goal-meter.alert .gm-val { color: #B91C1C; }
+
+    /* 幅の狭いスマホ（iPhone SE など）で折り返さないように */
+    @media (max-width: 359px) {
+      .goal-meters { gap: 10px; padding-left: 0; padding-right: 0; }
+      .gm-tgt { font-size: 11.5px; white-space: nowrap; letter-spacing: -0.02em; }
+      .rec-grid .rec-card:not(.rec-primary) { font-size: 15px; padding-left: 2px; padding-right: 2px; }
+      #meal-points .mpt-row { gap: 4px; }
+      #meal-points .mpt-chip { padding: 3px 8px; }
+      #meal-points .mpt-sticker-text { font-size: 13px; }
+    }
 
     /* ── タブバー ── */
     .tab-bar { display: flex; background: var(--surface); box-shadow: var(--shadow-sm); position: sticky; top: 0; z-index: 100; }
@@ -109,18 +122,18 @@
     /* 「写真を追加」は一番よく使う入口なので、横幅いっぱいの主ボタンにする。
        起動直後に自動で写真選択を開くことはブラウザが許さないため、
        「開いてすぐ1タップで選べる」状態にするのが最短（オーナー指示 2026-08）。 */
-    .rec-card.rec-primary { grid-column:1 / -1; min-height:132px; border:none; background:linear-gradient(135deg,#FF7A45,#FF6B35); color:#fff; box-shadow:0 6px 16px rgba(255,107,53,0.28); font-size:20px; }
-    .rec-card.rec-primary .rec-ic { font-size:34px; }
+    .rec-card.rec-primary { grid-column:1 / -1; flex-direction:row; gap:12px; min-height:84px; border:none; background:linear-gradient(135deg,#FF7A45,#FF6B35); color:#fff; box-shadow:none; font-size:21px; }
+    .rec-card.rec-primary .rec-ic { font-size:30px; }
     .rec-card.rec-primary .rec-sub { color:rgba(255,255,255,0.92); font-size:15px; }
     .rec-card.rec-primary:hover { background:linear-gradient(135deg,#FF6B35,#F0561F); color:#fff; }
     .rec-card.rec-primary:active { background:linear-gradient(135deg,#F0561F,#DB4A16); color:#fff; transform:scale(0.99); }
     .rec-card.rec-primary:active .rec-sub { color:rgba(255,255,255,0.92); }
     /* 2列ぶんの幅を使うカード（Bだけ追加） */
     .rec-card.rec-wide { grid-column:1 / -1; min-height:96px; }
-    .rec-card { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-height:120px; padding:16px 10px; cursor:pointer; border:1.5px solid #E4DDD5; border-radius:var(--radius); background:var(--surface); box-shadow:var(--shadow-sm); font-family:inherit; font-size:18px; font-weight:700; color:var(--text); text-align:center; line-height:1.35; transition:border-color 0.2s, background 0.2s, color 0.2s; }
+    .rec-card { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:72px; padding:9px 6px; cursor:pointer; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); box-shadow:var(--shadow-sm); font-family:inherit; font-size:16px; font-weight:700; color:var(--text); text-align:center; line-height:1.35; transition:border-color 0.2s, background 0.2s, color 0.2s; }
     .rec-card:hover { border-color:var(--primary); background:var(--primary-soft); }
     .rec-card:active { border-color:var(--primary); background:var(--primary-soft); color:var(--primary); }
-    .rec-ic { font-size:26px; line-height:1; }
+    .rec-ic { font-size:22px; line-height:1; }
     .rec-sub { display:block; font-size:14px; font-weight:600; color:var(--text-muted); margin-top:2px; }
     .rec-card:active .rec-sub { color:var(--primary); }
     .meal-add { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:22px; cursor:pointer; border:1.5px dashed #D8D2CB; border-radius:var(--radius); background:var(--surface); margin:10px 0 4px; transition:border-color 0.2s, background 0.2s; position:relative; box-shadow:var(--shadow-sm); }
@@ -239,7 +252,7 @@
        （オーナー指示 2026-10-31：写真を撮る前に目に入る位置に置く） */
     .copy-top3 { margin:10px 0 0; }
     .copy-top3-hint { font-size:15px; font-weight:700; color:var(--text-muted); margin:0 2px 6px; }
-    .copy-top3-btn { display:flex; align-items:center; gap:10px; width:100%; padding:9px 12px; margin-bottom:6px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); box-shadow:var(--shadow-sm); text-align:left; cursor:pointer; font-family:inherit; transition:all 0.15s; }
+    .copy-top3-btn { display:flex; align-items:center; gap:10px; width:100%; min-height:50px; padding:8px 14px; margin-bottom:6px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); box-shadow:var(--shadow-sm); text-align:left; cursor:pointer; font-family:inherit; transition:all 0.15s; }
     .copy-top3-btn:active { border-color:var(--primary); background:var(--primary-soft); transform:scale(0.99); }
     .copy-top3-btn img { width:44px; height:44px; border-radius:var(--radius-sm); object-fit:cover; flex-shrink:0; }
     .copy-top3-ic { width:44px; height:44px; border-radius:var(--radius-sm); background:var(--primary-soft); display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0; }
@@ -693,9 +706,9 @@
     #weight-overlay.show, #hist-edit-overlay.show, #copy-picker-overlay.show { display:flex; }
     .hist-edit-btn { background:var(--surface); border:1px solid var(--primary-line); color:var(--primary-dark); border-radius:var(--radius-sm); padding:8px 14px; font-size:15px; font-weight:800; cursor:pointer; flex-shrink:0; margin-left:10px; white-space:nowrap; }
     .hist-edit-btn:active { border-color:var(--primary); color:var(--primary); background:var(--primary-soft); }
-    .record-subnav { display:flex; gap:8px; padding:12px 16px 4px; }
-    .rsub-btn { flex:1; padding:11px 4px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); font-size:16px; font-weight:700; color:var(--text-muted); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; transition:all 0.15s; box-shadow:var(--shadow-sm); }
-    .rsub-btn.active { border-color:var(--primary); background:var(--primary-soft); color:var(--primary-dark); }
+    .record-subnav { display:flex; gap:3px; margin:8px 16px 4px; padding:3px; border-radius:var(--radius-md); background:#EAE6E0; }
+    .rsub-btn { flex:1; padding:10px 2px; border:none; border-radius:11px; background:transparent; font-size:16px; font-weight:700; color:#6F6862; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; transition:all 0.15s; }
+    .rsub-btn.active { background:var(--surface); color:var(--text); box-shadow:var(--shadow-sm); }
     .rsub-emoji { font-size:18px; }
     /* 体重入力の上のひとこと説明（記録する動機づけ）。本文より一段小さく、控えめなグレー。 */
     .weight-hint { font-size:15px; color:var(--text-muted); line-height:1.5; }
@@ -734,7 +747,7 @@
     #onboard .ob-cele-title { font-size:19px; font-weight:900; margin:2px 0 6px; }
     #onboard .ob-cele-msg { font-size:16px; line-height:1.6; font-weight:600; }
     #onboard .ob-close { margin-top:10px; padding:10px 22px; border:none; border-radius:999px; background:#E8622C; color:#fff; font-size:16px; font-weight:800; cursor:pointer; }
-    .mpt { margin:12px 0 0; padding:10px 12px; border-radius:var(--radius-md); background:#F4F1FF; border:1px solid #D9D0FB; }
+    .mpt { margin:12px 0 0; padding:10px 12px; border-radius:var(--radius-md); background:#F4F1FF; }
     .mpt .mpt-head { display:flex; align-items:center; gap:8px; }
     .mpt .mpt-title { font-size:16px; font-weight:800; color:#4C3A9E; flex:1; min-width:0; }
     .mpt .mpt-count { font-size:15px; font-weight:800; color:#4C3A9E; font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -742,15 +755,12 @@
     .mpt .mpt-help { flex-shrink:0; width:28px; height:28px; border-radius:50%; border:1px solid #CFC4F7; background:#fff; color:#6B55C9; font-size:15px; font-weight:800; line-height:1; cursor:pointer; padding:0; }
     .mpt .mpt-help[aria-expanded="true"] { background:#7C5CE0; border-color:#7C5CE0; color:#fff; }
     .mpt .mpt-row { display:flex; align-items:center; gap:6px; margin-top:6px; flex-wrap:wrap; }
-    .mpt .mpt-label { font-size:14px; font-weight:700; color:#6B6390; }
     .mpt .mpt-today { display:flex; gap:5px; }
-    .mpt .mpt-chip { font-size:14px; font-weight:700; padding:2px 9px; border-radius:999px; background:#fff; border:1px solid #D9D0FB; color:#8B83A8; }
+    .mpt .mpt-chip { font-size:14px; font-weight:700; padding:3px 11px; border-radius:999px; background:#fff; border:1px solid #D9D0FB; color:#6B6390; }
     .mpt .mpt-chip.on { background:#7C5CE0; border-color:#7C5CE0; color:#fff; }
-    .mpt .mpt-status { margin-left:auto; font-size:14px; font-weight:700; color:#6B55C9; }
-    .mpt .mpt-sticker { display:flex; align-items:center; gap:8px; margin-top:8px; padding:5px 10px 5px 5px; border-radius:999px; background:#FFF3EC; border:1px solid #FFD3BD; }
+    .mpt .mpt-sticker { display:flex; align-items:center; gap:5px; margin-left:auto; }
     .mpt .mpt-sticker img { width:30px; height:30px; border-radius:50%; object-fit:cover; flex-shrink:0; }
-    .mpt .mpt-sticker-text { flex:1; min-width:0; font-size:14px; font-weight:800; color:#C2410C; }
-    .mpt .mpt-sticker-left { font-size:13px; font-weight:800; color:#EA580C; white-space:nowrap; }
+    .mpt .mpt-sticker-text { font-size:14px; font-weight:800; color:#C2410C; white-space:nowrap; }
     .mpt .mpt-msg { display:none; white-space:pre-line; margin-top:8px; padding-top:8px; border-top:1px dashed #D9D0FB; font-size:15px; line-height:1.6; color:#4C3A9E; font-weight:600; }
     .mpt.help-open .mpt-msg { display:block; }
     .mpt .mpt-watch { display:none; width:100%; margin-top:10px; padding:12px; border:none; border-radius:var(--radius-md); background:#7C5CE0; color:#fff; font-size:17px; font-weight:800; cursor:pointer; }
@@ -947,19 +957,19 @@
       <div class="gm-track"><div class="gm-zone"></div><div class="gm-fill"></div></div>
     </div>
   </div>
-  <div id="ex-deduct-bar" style="display:none;text-align:center;background:rgba(255,255,255,0.14);padding:6px 20px 8px;font-size:17px;font-weight:600;color:rgba(255,255,255,0.92)">
+  <div id="ex-deduct-bar" style="display:none;text-align:center;padding:6px 4px 8px;font-size:17px;font-weight:600;color:var(--text)">
     🏃 運動で －<span id="ex-deduct-num" style="font-size:18px;font-weight:800;font-variant-numeric:tabular-nums">0</span> カウント
   </div>
-  <div id="sweet-bonus-bar" style="display:none;text-align:center;background:rgba(255,255,255,0.14);padding:6px 20px 8px;font-size:16px;font-weight:600;color:rgba(255,255,255,0.95);line-height:1.5">
-    <span style="display:inline-block;background:#FFF;color:#E8622C;font-weight:800;border-radius:999px;padding:1px 12px">🍬 特別ルール適用！ ＋<span id="sweet-bonus-num">0.5</span>カウント</span><br>
+  <div id="sweet-bonus-bar" style="display:none;text-align:center;padding:6px 4px 8px;font-size:16px;font-weight:600;color:var(--text);line-height:1.5">
+    <span style="display:inline-block;background:var(--primary-soft);color:#C2410C;font-weight:800;border-radius:999px;padding:1px 12px">🍬 特別ルール適用！ ＋<span id="sweet-bonus-num">0.5</span>カウント</span><br>
     <span style="font-size:14px">お菓子・スイーツ・ジュース 合計<span id="sweet-bonus-kcal" style="font-weight:800;font-variant-numeric:tabular-nums">0</span>kcal（<span id="sweet-bonus-rule">100〜200kcal → ＋0.5</span>）</span>
   </div>
-  <div id="sushi-bonus-bar" style="display:none;text-align:center;background:rgba(255,255,255,0.14);padding:6px 20px 8px;font-size:16px;font-weight:600;color:rgba(255,255,255,0.95);line-height:1.5">
-    <span style="display:inline-block;background:#FFF;color:#E8622C;font-weight:800;border-radius:999px;padding:1px 12px">🍣 特別ルール適用！ ＋<span id="sushi-bonus-num">0.5</span>カウント</span><br>
+  <div id="sushi-bonus-bar" style="display:none;text-align:center;padding:6px 4px 8px;font-size:16px;font-weight:600;color:var(--text);line-height:1.5">
+    <span style="display:inline-block;background:var(--primary-soft);color:#C2410C;font-weight:800;border-radius:999px;padding:1px 12px">🍣 特別ルール適用！ ＋<span id="sushi-bonus-num">0.5</span>カウント</span><br>
     <span style="font-size:14px">寿司のシャリ 合計<span id="sushi-bonus-rice" style="font-weight:800;font-variant-numeric:tabular-nums">0</span>g（約<span id="sushi-bonus-kcal" style="font-variant-numeric:tabular-nums">0</span>kcal）</span>
   </div>
-  <div id="juice-bonus-bar" style="display:none;text-align:center;background:rgba(255,255,255,0.14);padding:6px 20px 8px;font-size:16px;font-weight:600;color:rgba(255,255,255,0.95);line-height:1.5">
-    <span style="display:inline-block;background:#FFF;color:#E8622C;font-weight:800;border-radius:999px;padding:1px 12px">🧃 特別ルール適用！ ＋<span id="juice-bonus-num">0.5</span>カウント</span><br>
+  <div id="juice-bonus-bar" style="display:none;text-align:center;padding:6px 4px 8px;font-size:16px;font-weight:600;color:var(--text);line-height:1.5">
+    <span style="display:inline-block;background:var(--primary-soft);color:#C2410C;font-weight:800;border-radius:999px;padding:1px 12px">🧃 特別ルール適用！ ＋<span id="juice-bonus-num">0.5</span>カウント</span><br>
     <span style="font-size:14px">果物ジュース 合計<span id="juice-bonus-kcal" style="font-weight:800;font-variant-numeric:tabular-nums">0</span>kcal</span>
   </div>
 </header>
@@ -998,16 +1008,13 @@
         <span class="mpt-count"><b id="mpt-count">0</b> / <span id="mpt-goal">10</span>pt</span>
         <button class="mpt-help" id="mpt-help" onclick="toggleMealPointsHelp()" aria-expanded="false" aria-controls="mpt-msg" aria-label="こまめポイントの説明">？</button>
       </div>
+      <!-- 今日の朝・昼・夜と、キーラン君シールまでの残りを1行に（オーナー指示 2026-12-28：文字数を減らす） -->
       <div class="mpt-row">
-        <span class="mpt-label">今日</span>
         <span class="mpt-today" id="mpt-today"></span>
-        <span class="mpt-status" id="mpt-status"></span>
-      </div>
-      <!-- 100ポイントでキーラン君のシール（オーナー指示 2026-12-27：キーラン君を入れて文字数少なく） -->
-      <div class="mpt-sticker" id="mpt-sticker">
-        <img src="/static/chara-kieran.webp?v=1" alt="キーラン君" draggable="false">
-        <span class="mpt-sticker-text" id="mpt-sticker-text">100ptでキーラン君シール贈呈</span>
-        <span class="mpt-sticker-left" id="mpt-sticker-left"></span>
+        <span class="mpt-sticker" id="mpt-sticker">
+          <img src="/static/chara-kieran.webp?v=1" alt="キーラン君" draggable="false">
+          <span class="mpt-sticker-text" id="mpt-sticker-text"></span>
+        </span>
       </div>
       <div class="mpt-msg" id="mpt-msg"></div>
       <button class="mpt-watch" onclick="openSpecialMessage()">🎬 リオールジムからの特別メッセージを見る</button>
@@ -2472,30 +2479,25 @@ function renderMealPoints() {
     // 未記録は「朝」だけ（「朝—」は「朝一」と読めてしまうため）
     return `<span class="mpt-chip${on ? ' on' : ''}">${sl.label}${on ? '✓' : ''}</span>`;
   }).join('');
-  // 2行目の右端：今日の状況をひとことで（詳しいルールは「？」の中）
-  const left = MEAL_POINT_SLOTS.length - got.size;
-  document.getElementById('mpt-status').textContent =
-    earnedToday ? '🎉 今日の1pt獲得' : `あと${left}回で1pt`;
-  // 100ポイントでキーラン君のシール：ひとことと「あと◯pt」だけ（詳しい受け取り方は「？」の中）
+  // 2行目の右端：キーラン君シールまでの残りだけ（ルールと受け取り方は「？」の中）
   const stGoal = mp.sticker_goal || 100;
   document.getElementById('mpt-sticker-text').textContent =
-    pts >= stGoal ? 'キーラン君シール獲得！スタッフへ' : `${stGoal}ptでキーラン君シール贈呈`;
-  document.getElementById('mpt-sticker-left').textContent = pts >= stGoal ? '🎉' : `あと${stGoal - pts}pt`;
+    pts >= stGoal ? 'シール獲得 🎉' : `シールまで${stGoal - pts}pt`;
   const msg = document.getElementById('mpt-msg');
   // 100ポイント達成者には、受け取り方をいつでも見返せるように出しておく（オーナー指示 2026-11-24）
   const stickerGoal = mp.sticker_goal || 100;
   const stickerLine = pts >= stickerGoal
     ? `\n🐱 ${stickerGoal}ポイント達成！キーラン君ステッカーをプレゼントします。ジムのスタッフにお声かけください。`
-    : '';
+    : `\n🐱 ${stickerGoal}ポイントでキーラン君シールを贈呈します。`;
   if (pts >= goal) {
     msg.textContent = (earnedToday
       ? `🎉 今日も1ポイント獲得！${goal}ポイント達成で、リオールジムから特別メッセージが見られます。`
       : `🎉 ${goal}ポイント達成！リオールジムから特別メッセージが見られます。`)
       + stickerLine + `\n${MEAL_POINTS_RULE}`;
   } else if (earnedToday) {
-    msg.textContent = `🎉 今日の1ポイント獲得！あと${goal - pts}ポイントで、リオールジムから特別メッセージが見られます。\n${MEAL_POINTS_RULE}`;
+    msg.textContent = `🎉 今日の1ポイント獲得！あと${goal - pts}ポイントで、リオールジムから特別メッセージが見られます。${stickerLine}\n${MEAL_POINTS_RULE}`;
   } else {
-    msg.textContent = `${MEAL_POINTS_RULE}${goal}ポイント貯まると、リオールジムから特別メッセージが見られます！`;
+    msg.textContent = `${MEAL_POINTS_RULE}${goal}ポイント貯まると、リオールジムから特別メッセージが見られます！${stickerLine}`;
   }
 }
 
@@ -2934,14 +2936,10 @@ function renderGoalMeters(net, protein, veg, recordCount) {
       bEl.hidden = false;
     }
   }
-  // タンパク質・野菜は、その日に記録が1件でもあれば出す
+  // タンパク質・野菜も、記録が無いうちから横に並べて出す（赤い知らせは記録がある日だけ）
   const pEl = document.getElementById('gm-protein');
   const vEl = document.getElementById('gm-veg');
-  if (recordCount <= 0) {
-    if (pEl) pEl.hidden = true;
-    if (vEl) vEl.hidden = true;
-    return;
-  }
+  const judge = recordCount > 0;
   if (pEl) {
     pEl.querySelector('.gm-val').textContent = `${Math.round(protein)}g`;
     const pt = getProteinTarget();   // 体重が無いと目標が出せない（棒は出さず数字だけ）
@@ -2949,7 +2947,7 @@ function renderGoalMeters(net, protein, veg, recordCount) {
       _paintGoalMeter('gm-protein', {
         value: protein, lo: pt.min, hi: pt.max,
         tgtText: `目標 ${pt.min}〜${pt.max}g`,
-        alert: goalAlertKind('protein', protein, pt, dayOver),
+        alert: judge && goalAlertKind('protein', protein, pt, dayOver),
       });
     } else {
       pEl.querySelector('.gm-track').style.display = 'none';
@@ -2963,7 +2961,7 @@ function renderGoalMeters(net, protein, veg, recordCount) {
     _paintGoalMeter('gm-veg', {
       value: veg, lo: VEG_TARGET_G, hi: Infinity,
       tgtText: `目標 ${VEG_TARGET_G}g`,
-      alert: goalAlertKind('veg', veg, { min: VEG_TARGET_G }, dayOver),
+      alert: judge && goalAlertKind('veg', veg, { min: VEG_TARGET_G }, dayOver),
     });
   }
 }
@@ -4411,7 +4409,7 @@ function renderCopyTop3(mealId) {
     <div class="copy-top3-hint">🍚 同じご飯はコピーが速いです</div>
     ${top.map(cm => `
       <button class="copy-top3-btn" onclick="quickAddCopyMeal('${mealId}','${cm.id}')">
-        ${cm.previewSrc ? `<img src="${cm.previewSrc}" alt="">` : '<span class="copy-top3-ic">🍚</span>'}
+        ${cm.previewSrc ? `<img src="${cm.previewSrc}" alt="">` : ''}
         <span class="copy-top3-name">${esc(cm.name)}</span>
         <span class="copy-top3-b">B ${fmtCount((cm.result && cm.result.total_b_count) || 0)}</span>
       </button>`).join('')}`;

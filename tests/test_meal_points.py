@@ -254,10 +254,11 @@ def test_card_shows_kieran_sticker_line():
     card = card[:card.index('<div class="mpt-msg"')]
     assert 'id="mpt-sticker"' in card and "chara-kieran.webp" in card, "キーラン君の絵が無い"
     fn = re.search(r"function renderMealPoints\(\) \{.*?\n\}", html, re.S).group(0)
-    assert "ptでキーラン君シール贈呈" in fn and "あと${stGoal - pts}pt" in fn
-    # 文字数少なく：1行のひとことは20字以内
-    for t in ("100ptでキーラン君シール贈呈", "キーラン君シール獲得！スタッフへ"):
-        assert len(t) <= 20, t
+    # 2026-12-28：カードは「シールまで◯pt」だけ。くわしい説明は「？」の中
+    assert "シールまで${stGoal - pts}pt" in fn and "シール獲得 🎉" in fn
+    assert "ポイントでキーラン君シールを贈呈します" in fn
+    for gone in ('id="mpt-status"', "mpt-label"):
+        assert gone not in html, "文字を減らしたカードに戻っていない"
 
 
 def test_record_button_has_no_sub_text():
