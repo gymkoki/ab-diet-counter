@@ -1114,7 +1114,7 @@ def _mame_points_section(mp, recorders=None, weekly=False) -> str:
         <div class="kpi">
           <div class="kpi-lbl">{mp.get('goal', 10)}ポイント達成（累計）</div>
           <div class="kpi-val" style="font-size:22px">{mp.get('unlocked', 0)}人</div>
-          <div class="kpi-sub">特別メッセージが見られる人</div>
+          <div class="kpi-sub">累計</div>
         </div>
         <div class="kpi">
           <div class="kpi-lbl">1ポイント以上持っている人</div>
