@@ -87,3 +87,27 @@ def test_chart_separates_weight_and_b():
 def test_recent_days_stay_open_across_month_change():
     paint = re.search(r"function _paintHistory\(daily\) \{(.*?)\n\}", HTML, re.S).group(1)
     assert "recentFrom" in paint and "curMonth" not in paint, "月初めに一覧が空になる作りに戻っている"
+
+
+def _draw(pts):
+    fn = re.search(r"\nfunction renderWeightChart\(daily\) \{.*?\n\}", HTML, re.S).group(0)
+    js = f"""{fn}
+const els = {{ 'weight-chart-wrap': {{style:{{}}}}, 'weight-chart': {{}} }};
+const document = {{ getElementById: id => els[id] }};
+const getGoalTarget = () => null, getProfile = () => null, fmtCount = String;
+renderWeightChart({json.dumps(pts)});
+console.log(els['weight-chart'].innerHTML);"""
+    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr
+    return p.stdout
+
+
+@needs_node
+def test_dates_are_shown_whatever_was_recorded():
+    """体重だけの期間でも日付が消えない（Codex の指摘 2026-12-31）。日付は1組だけ出す。"""
+    def d(date, w, b):
+        return {"date": date, "weight": w, "b_count": b}
+    for w, b in ((64, None), (None, 4), (64, 4)):
+        svg = _draw([d("2026-12-25", w, b), d("2026-12-31", w, b)])
+        assert svg.count(">12/25<") == 1 and svg.count(">12/31<") == 1, (w, b)
+        assert "NaN" not in svg and "Infinity" not in svg
