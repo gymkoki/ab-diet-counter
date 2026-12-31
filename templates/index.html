@@ -50,10 +50,15 @@
     .gm-head { display: contents; }
     .gm-name { order: 1; font-size: 14px; font-weight: 700; color: #6F6862; white-space: nowrap; }
     .gm-val { display: block; font-size: 24px; font-weight: 800; line-height: 1.3; color: var(--text); font-variant-numeric: tabular-nums; }
-    .gm-track { order: 2; position: relative; height: 7px; border-radius: 999px; background: #E6E1DA; overflow: hidden; }
-    .gm-zone { position: absolute; top: 0; bottom: 0; background: #FFCDB8; }
+    .gm-track { order: 2; position: relative; height: 9px; border-radius: 999px; background: #E6E1DA; overflow: hidden; }
+    /* 目標の範囲の帯は出さない（0のときも「少し貯まっている」ように見えたため。オーナー指示 2026-12-31）。
+       目標は数字の横に「/ 4回以内」と出し（.gm-of）、棒は目標（上限）で満タンになる */
+    .gm-zone { display: none; }
+    /* 狭い列では「/ 目標」だけが次の行へ折り返す（数字と単位は切らない） */
+    .gm-name .gm-val { white-space: normal; word-break: keep-all; line-height: 1.15; }
+    .gm-of { display: inline-block; margin-left: 3px; font-size: 13.5px; font-weight: 700; color: #8A837C; white-space: nowrap; }
     .gm-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--primary); transition: width 0.3s ease; }
-    .gm-tgt { order: 3; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: #6F6862; font-variant-numeric: tabular-nums; }
+    .gm-tgt { display: none; order: 3; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: #6F6862; font-variant-numeric: tabular-nums; }
     .gm-alert { order: 4; display: none; align-self: flex-start; margin-top: 4px; background: #FDE8E8; color: #B91C1C; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
     .goal-meter.alert .gm-alert { display: inline-block; }
     .goal-meter.alert .gm-fill { background: #DC2626; }
@@ -65,8 +70,9 @@
       .gm-tgt { font-size: 11.5px; white-space: nowrap; letter-spacing: -0.02em; }
       .rec-grid .rec-card:not(.rec-primary) { font-size: 15px; padding-left: 2px; padding-right: 2px; }
       #meal-points .mpt-row { gap: 4px; }
-      #meal-points .mpt-chip { padding: 3px 8px; }
+      #meal-points .mpt-chip { font-size: 15px; padding: 4px 10px; }
       #meal-points .mpt-sticker-text { font-size: 13px; }
+      #meal-points .mpt-sticker img { width: 30px; height: 30px; }
     }
 
     /* ── タブバー ── */
@@ -708,7 +714,8 @@
     .hist-edit-btn:active { border-color:var(--primary); color:var(--primary); background:var(--primary-soft); }
     .record-subnav { display:flex; gap:3px; margin:8px 16px 4px; padding:3px; border-radius:var(--radius-md); background:#EAE6E0; }
     .rsub-btn { flex:1; padding:10px 2px; border:none; border-radius:11px; background:transparent; font-size:16px; font-weight:700; color:#6F6862; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; transition:all 0.15s; }
-    .rsub-btn.active { background:var(--surface); color:var(--text); box-shadow:var(--shadow-sm); }
+    /* 選んでいるタブはオレンジの文字＋下線（オーナー指示 2026-12-31） */
+    .rsub-btn.active { background:var(--surface); color:var(--primary); box-shadow:inset 0 -3px 0 var(--primary), var(--shadow-sm); }
     .rsub-emoji { font-size:18px; }
     /* 体重入力の上のひとこと説明（記録する動機づけ）。本文より一段小さく、控えめなグレー。 */
     .weight-hint { font-size:15px; color:var(--text-muted); line-height:1.5; }
@@ -756,25 +763,21 @@
     .mpt .mpt-help[aria-expanded="true"] { background:#7C5CE0; border-color:#7C5CE0; color:#fff; }
     .mpt .mpt-row { display:flex; align-items:center; gap:6px; margin-top:6px; flex-wrap:wrap; }
     .mpt .mpt-today { display:flex; gap:5px; }
-    .mpt .mpt-chip { font-size:14px; font-weight:700; padding:3px 11px; border-radius:999px; background:#fff; border:1px solid #D9D0FB; color:#6B6390; }
-    .mpt .mpt-chip.on { background:#7C5CE0; border-color:#7C5CE0; color:#fff; }
+    .mpt .mpt-chip { font-size:16px; font-weight:700; padding:5px 15px; border-radius:999px; background:#fff; border:1px solid #D9D0FB; color:#6B6390; }
+    .mpt .mpt-chip.on { background:#7C5CE0; border-color:#7C5CE0; color:#fff; box-shadow:0 0 0 2px #C9B8FF; }
     .mpt .mpt-sticker { display:flex; align-items:center; gap:5px; margin-left:auto; }
-    .mpt .mpt-sticker img { width:30px; height:30px; border-radius:50%; object-fit:cover; flex-shrink:0; }
-    .mpt .mpt-sticker-text { font-size:14px; font-weight:800; color:#C2410C; white-space:nowrap; }
+    .mpt .mpt-sticker img { width:36px; height:36px; border-radius:50%; object-fit:cover; flex-shrink:0; }
+    .mpt .mpt-sticker-text { font-size:15px; font-weight:800; color:#C2410C; white-space:nowrap; }
     .mpt .mpt-msg { display:none; white-space:pre-line; margin-top:8px; padding-top:8px; border-top:1px dashed #D9D0FB; font-size:15px; line-height:1.6; color:#4C3A9E; font-weight:600; }
     .mpt.help-open .mpt-msg { display:block; }
-    .mpt .mpt-watch { display:none; width:100%; margin-top:10px; padding:12px; border:none; border-radius:var(--radius-md); background:#7C5CE0; color:#fff; font-size:17px; font-weight:800; cursor:pointer; }
-    .mpt.unlocked .mpt-watch { display:block; }
+    .food-empty { display:flex; align-items:center; gap:12px; margin:14px 0 4px; padding:16px 14px; border:2px dashed #FFD3BD; border-radius:16px; background:#FFF8F3; font-size:16px; font-weight:800; color:#C2410C; line-height:1.5; }
+    .food-empty img { width:60px; height:60px; border-radius:50%; object-fit:cover; flex-shrink:0; }
     .mpt.flash { animation: mptFlash 1.2s ease; }
     @keyframes mptFlash { 0%{transform:scale(1)} 30%{transform:scale(1.03); box-shadow:0 0 0 6px rgba(124,92,224,.25)} 100%{transform:scale(1)} }
-    #special-msg-overlay { display:none; position:fixed; inset:0; z-index:520; background:rgba(23,19,16,0.6); align-items:center; justify-content:center; padding:20px; }
-    #special-msg-overlay.show { display:flex; }
     #remove-confirm-overlay { display:none; position:fixed; inset:0; z-index:610; background:rgba(23,19,16,0.55); align-items:center; justify-content:center; padding:24px; }
     #remove-confirm-overlay.show { display:flex; }
     #sticker-overlay { display:none; position:fixed; inset:0; z-index:605; background:rgba(23,19,16,0.6); align-items:center; justify-content:center; padding:20px; }
     #sticker-overlay.show { display:flex; }
-    .sm-video { position:relative; width:100%; padding-top:56.25%; border-radius:var(--radius-md); overflow:hidden; background:#000; margin:10px 0; }
-    .sm-video iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
     .btn-hist-meal-edit { width:100%; margin-top:8px; padding:13px; border-radius:var(--radius-md); border:none; background:#0E9F6E; color:white; font-size:17px; font-weight:700; cursor:pointer; }
     .weight-dialog { background:white; border-radius:20px; padding:26px 24px; width:100%; max-width:340px; text-align:center; box-shadow:0 24px 48px rgba(0,0,0,0.18); }
     /* ── お知らせ・確認ダイアログの共通ルール ──
@@ -1000,12 +1003,12 @@
   </div>
   <div id="sub-food">
     <!-- こまめポイント（オーナー指示 2026-10-15）：朝・昼・夜をその時間帯に記録できた日に1ポイント。
-         10ポイントでリオールジムからの特別メッセージ（動画）が見られる。 -->
+         100ポイントでキーラン君シール。10ポイントの「リオールジムからの特別メッセージ」は出さない（オーナー指示 2026-12-31）。 -->
     <!-- 表示する場所は「写真を追加」などのボタンの下（buildPanel で #mpt-slot-food へ移す。2026-10-19） -->
     <div id="meal-points" class="mpt">
       <div class="mpt-head">
         <span class="mpt-title">🎁 こまめポイント</span>
-        <span class="mpt-count"><b id="mpt-count">0</b> / <span id="mpt-goal">10</span>pt</span>
+        <span class="mpt-count"><b id="mpt-count">0</b>pt</span>
         <button class="mpt-help" id="mpt-help" onclick="toggleMealPointsHelp()" aria-expanded="false" aria-controls="mpt-msg" aria-label="こまめポイントの説明">？</button>
       </div>
       <!-- 今日の朝・昼・夜と、キーラン君シールまでの残りを1行に（オーナー指示 2026-12-28：文字数を減らす） -->
@@ -1017,7 +1020,6 @@
         </span>
       </div>
       <div class="mpt-msg" id="mpt-msg"></div>
-      <button class="mpt-watch" onclick="openSpecialMessage()">🎬 リオールジムからの特別メッセージを見る</button>
     </div>
     <div id="panel-food" class="meal-panel active"></div>
   </div>
@@ -1093,15 +1095,6 @@
     <div class="album-sub" id="meal-album-sub"></div>
     <div id="meal-album-list"></div>
     <button class="weight-cancel" onclick="closeMealAlbum()">閉じる</button>
-  </div>
-</div>
-
-<!-- リオールジムからの特別メッセージ（こまめポイントが10たまった人だけ） -->
-<div id="special-msg-overlay" onclick="closeSpecialMessage()">
-  <div class="weight-dialog" onclick="event.stopPropagation()" style="max-width:440px">
-    <h3>🎬 リオールジムからの特別メッセージ</h3>
-    <div id="special-msg-body"></div>
-    <button class="weight-cancel" onclick="closeSpecialMessage()">閉じる</button>
   </div>
 </div>
 
@@ -2329,6 +2322,11 @@ function buildPanel(m) {
       </div>
       <div class="meal-error" id="err-${m.id}"></div>
       <div class="meal-result" id="res-${m.id}" style="margin-top:8px"></div>
+      <!-- 今日の記録がまだ0件のときだけ（オーナー指示 2026-12-31：下半分が空いて見えたため） -->
+      <div class="food-empty" id="empty-${m.id}" style="display:none">
+        <img src="/static/chara-kieran.webp?v=1" alt="キーラン君" draggable="false">
+        <div>📷「写真を追加」から<br>今日の1枚目を記録しよう</div>
+      </div>
     </div>
   `;
   const mptSlot = document.getElementById(`mpt-slot-${m.id}`);
@@ -2468,12 +2466,9 @@ function renderMealPoints() {
     sendMealPoint(today);
   }
 
-  const goal = mp.goal || 10;
   const pts = mp.points || 0;
   const earnedToday = (mp.dates || []).includes(today);
-  box.classList.toggle('unlocked', pts >= goal);
   document.getElementById('mpt-count').textContent = pts;
-  document.getElementById('mpt-goal').textContent = goal;
   document.getElementById('mpt-today').innerHTML = MEAL_POINT_SLOTS.map(sl => {
     const on = got.has(sl.key) || earnedToday;
     // 未記録は「朝」だけ（「朝—」は「朝一」と読めてしまうため）
@@ -2489,16 +2484,10 @@ function renderMealPoints() {
   const stickerLine = pts >= stickerGoal
     ? `\n🐱 ${stickerGoal}ポイント達成！キーラン君ステッカーをプレゼントします。ジムのスタッフにお声かけください。`
     : `\n🐱 ${stickerGoal}ポイントでキーラン君シールを贈呈します。`;
-  if (pts >= goal) {
-    msg.textContent = (earnedToday
-      ? `🎉 今日も1ポイント獲得！${goal}ポイント達成で、リオールジムから特別メッセージが見られます。`
-      : `🎉 ${goal}ポイント達成！リオールジムから特別メッセージが見られます。`)
-      + stickerLine + `\n${MEAL_POINTS_RULE}`;
-  } else if (earnedToday) {
-    msg.textContent = `🎉 今日の1ポイント獲得！あと${goal - pts}ポイントで、リオールジムから特別メッセージが見られます。${stickerLine}\n${MEAL_POINTS_RULE}`;
-  } else {
-    msg.textContent = `${MEAL_POINTS_RULE}${goal}ポイント貯まると、リオールジムから特別メッセージが見られます！${stickerLine}`;
-  }
+  // 10ポイントの「リオールジムからの特別メッセージ」はやめた（オーナー指示 2026-12-31）。目標は100ポイントのシールだけ
+  msg.textContent = earnedToday
+    ? `🎉 今日の1ポイント獲得！${stickerLine}\n${MEAL_POINTS_RULE}`
+    : `${MEAL_POINTS_RULE}${stickerLine}`;
 }
 
 // ═══════════════════════════════════════════
@@ -2675,34 +2664,6 @@ function toggleMealPointsHelp() {
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 
-// YouTube の各種URL（watch?v= / youtu.be / shorts / embed / live）から動画IDを取り出す
-function youtubeIdFrom(url) {
-  const m = String(url || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/);
-  return m ? m[1] : null;
-}
-
-function openSpecialMessage() {
-  const mp = getMealPoints();
-  const body = document.getElementById('special-msg-body');
-  const url = mp.message_url;
-  const yt = youtubeIdFrom(url);
-  if (yt) {
-    body.innerHTML = `<div class="sm-video"><iframe src="https://www.youtube-nocookie.com/embed/${yt}?rel=0&playsinline=1"
-      title="リオールジムからの特別メッセージ" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
-  } else if (url && /^https:\/\//.test(url)) {
-    body.innerHTML = `<a class="btn-copy-add" style="text-decoration:none;text-align:center" href="${esc(url)}" target="_blank" rel="noopener">▶ 動画を開く</a>`;
-  } else {
-    body.innerHTML = `<p style="font-size:17px;line-height:1.7;margin:10px 0">${mp.points || 0}ポイント達成おめでとうございます！🎉<br>
-      リオールジムからの特別メッセージは<b>ただいま撮影準備中</b>です。公開されたら、ここから見られるようになります。お楽しみに！</p>`;
-  }
-  document.getElementById('special-msg-overlay').classList.add('show');
-  fetchMealPoints();   // 動画が後から公開された場合に備えて最新を取りに行く
-}
-function closeSpecialMessage() {
-  document.getElementById('special-msg-overlay').classList.remove('show');
-  document.getElementById('special-msg-body').innerHTML = '';   // 再生を止める
-}
-
 // ── 100ポイント：キーラン君ステッカープレゼント（1人1回だけ・オーナー指示 2026-11-17） ──
 // サーバーが sticker_due（100ポイント以上・まだ表示していない）を返したときだけ。
 // ほかのお知らせが閉じるのを待ち、表示する直前にサーバーで「この会員の1回」を確保できた画面だけが出す
@@ -2855,6 +2816,7 @@ function updateDailyTotal() {
 
   // 目標に対する進み具合を横棒で出し、多すぎ・少なすぎは赤で知らせる（オーナー指示 2026-12-27）
   renderGoalMeters(net, proteinTotal, vegTotal, allItems.length);
+  renderFoodEmpty();
 
   // 今日の3目標（Bカウント・タンパク質・野菜）を達成したら、
   // マスコット猫「キーラン君」のダンスを出す（今日を表示中のときだけ）。
@@ -2898,24 +2860,39 @@ function goalAlertKind(kind, value, t, dayOver) {
   }
   return null;
 }
-function _paintGoalMeter(id, { value, lo, hi, tgtText, alert }) {
+// 目標は数字の横に「/ 4回以内」と出す（オーナー指示 2026-12-31：目標の範囲の帯は0でも貯まって見えたのでやめた）
+function _setGoalOf(el, text) {
+  const val = el.querySelector('.gm-val');
+  if (!val) return;
+  let of = val.querySelector('.gm-of');
+  if (!text) { if (of) of.remove(); return; }
+  if (!of) { of = document.createElement('span'); of.className = 'gm-of'; val.appendChild(of); }
+  of.textContent = '/ ' + text;
+}
+function _paintGoalMeter(id, { value, lo, hi, tgtText, ofText, alert }) {
   const el = document.getElementById(id);
   if (!el) return;
-  // 目盛りの右端：目標の上限の1.25倍（上限が無いときは下限の1.5倍）。超えたら値に合わせて伸ばす
-  const top  = isFinite(hi) ? hi : lo * 1.2;
-  const span = Math.max(top * 1.25, value, 1);
-  const zone = el.querySelector('.gm-zone');
-  const zLo  = Math.max(0, lo) / span * 100;
-  const zHi  = Math.min(100, (isFinite(hi) ? hi : span) / span * 100);
-  zone.style.left  = zLo + '%';
-  zone.style.width = Math.max(0, zHi - zLo) + '%';
+  // 棒は目標（上限。上限が無い野菜は下限）で満タンになる
+  const top  = isFinite(hi) ? hi : lo;
+  const span = Math.max(top, 1);
   el.querySelector('.gm-track').style.display = '';
-  el.querySelector('.gm-fill').style.width = Math.min(100, value / span * 100) + '%';
+  el.querySelector('.gm-fill').style.width = Math.min(100, Math.max(0, value) / span * 100) + '%';
   el.querySelector('.gm-tgt').textContent = tgtText;
+  _setGoalOf(el, ofText);
   const a = el.querySelector('.gm-alert');
   a.textContent = alert === 'over' ? '⚠ 多すぎ' : alert === 'under' ? '⚠ 少なすぎ' : '';
   el.classList.toggle('alert', !!alert);
   el.hidden = false;
+}
+// 今日の記録が0件（解析中・体重待ちも含めて1件も無い）のときだけ、キーラン君のひとことを出す
+function renderFoodEmpty() {
+  const isToday = currentDate() === getTodayJST();
+  MEALS.forEach(m => {
+    const el = document.getElementById(`empty-${m.id}`);
+    if (!el) return;
+    const n = (state[m.id] && state[m.id].items || []).length;
+    el.style.display = (isToday && n === 0) ? '' : 'none';
+  });
 }
 function renderGoalMeters(net, protein, veg, recordCount) {
   const dayOver = goalDayIsOver();
@@ -2925,13 +2902,14 @@ function renderGoalMeters(net, protein, veg, recordCount) {
     if (tgt) {
       _paintGoalMeter('gm-b', {
         value: net, lo: tgt.min, hi: tgt.max,
-        tgtText: `目標 B${tgt.label}`,
+        tgtText: `目標 B${tgt.label}`, ofText: tgt.label,
         alert: recordCount > 0 ? goalAlertKind('b', net, tgt, dayOver) : null,
       });
     } else {
       // 目標が決まっていない（性別・目標が未設定）ときは数字だけ
       bEl.querySelector('.gm-track').style.display = 'none';
       bEl.querySelector('.gm-tgt').textContent = '';
+      _setGoalOf(bEl, '');
       bEl.classList.remove('alert');
       bEl.hidden = false;
     }
@@ -2946,12 +2924,13 @@ function renderGoalMeters(net, protein, veg, recordCount) {
     if (pt) {
       _paintGoalMeter('gm-protein', {
         value: protein, lo: pt.min, hi: pt.max,
-        tgtText: `目標 ${pt.min}〜${pt.max}g`,
+        tgtText: `目標 ${pt.min}〜${pt.max}g`, ofText: `${pt.min}〜${pt.max}g`,
         alert: judge && goalAlertKind('protein', protein, pt, dayOver),
       });
     } else {
       pEl.querySelector('.gm-track').style.display = 'none';
       pEl.querySelector('.gm-tgt').textContent = '';
+      _setGoalOf(pEl, '');
       pEl.classList.remove('alert');
       pEl.hidden = false;
     }
@@ -2960,7 +2939,7 @@ function renderGoalMeters(net, protein, veg, recordCount) {
     vEl.querySelector('.gm-val').textContent = `${Math.round(veg)}g`;
     _paintGoalMeter('gm-veg', {
       value: veg, lo: VEG_TARGET_G, hi: Infinity,
-      tgtText: `目標 ${VEG_TARGET_G}g`,
+      tgtText: `目標 ${VEG_TARGET_G}g`, ofText: `${VEG_TARGET_G}g`,
       alert: judge && goalAlertKind('veg', veg, { min: VEG_TARGET_G }, dayOver),
     });
   }
@@ -4872,6 +4851,8 @@ async function submitTextEntry(mealId) {
 //  Render strip
 // ═══════════════════════════════════════════
 function renderStrip(mealId) {
+  // 写真・文章を足した直後（解析中・体重待ち）にも、記録0件のひとことを消す（Codex 指摘）
+  try { renderFoodEmpty(); } catch (e) {}
   const strip = document.getElementById(`strip-${mealId}`);
   if (!strip) return;
   // 解析が終わった項目の写真・Bバッジは下の「食事N」カード側にすでに表示されるため、
@@ -7495,8 +7476,7 @@ function _drawNoticeStickerCard(points, goal) {
   for (let k = 1; k <= g; k++) {
     const on = k <= p;
     const next = k === p + 1;
-    const special = k === 10;   // 10ポイント：リオールジムからの特別メッセージ
-    cells += `<span style="aspect-ratio:1;border-radius:50%;${on ? 'background:#FF6B35' : `background:#fff;border:1.5px ${next ? 'solid #FF6B35' : 'dashed #E5D5C8'}`};${special && !on ? 'border-color:#7C5CE0' : ''}"></span>`;
+    cells += `<span style="aspect-ratio:1;border-radius:50%;${on ? 'background:#FF6B35' : `background:#fff;border:1.5px ${next ? 'solid #FF6B35' : 'dashed #E5D5C8'}`}"></span>`;
   }
   grid.innerHTML = cells;
   status.innerHTML = p >= g
