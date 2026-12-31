@@ -58,6 +58,11 @@
     .gm-name .gm-val { white-space: normal; word-break: keep-all; line-height: 1.15; }
     .gm-of { display: inline-block; margin-left: 3px; font-size: 13.5px; font-weight: 700; color: #8A837C; white-space: nowrap; }
     .gm-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--primary); transition: width 0.3s ease; }
+    /* 次の食事のひとこと（オーナー指示 2026-12-31：毎食のアドバイスの代わりに上へ2〜3行） */
+    #next-meal-tip { display: flex; gap: 8px; align-items: flex-start; margin: 0 4px 8px; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-sm); text-align: left; }
+    #next-meal-tip[hidden], header.compact #next-meal-tip { display: none; }
+    #next-meal-tip .nmt-icon { font-size: 16px; line-height: 1.6; flex: none; }
+    #next-meal-tip ul { list-style: none; margin: 0; padding: 0; font-size: 14px; line-height: 1.6; color: #44403B; }
     .gm-tgt { display: none; order: 3; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: #6F6862; font-variant-numeric: tabular-nums; }
     .gm-alert { order: 4; display: none; align-self: flex-start; margin-top: 4px; background: #FDE8E8; color: #B91C1C; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
     .goal-meter.alert .gm-alert { display: inline-block; }
@@ -689,19 +694,36 @@
     }
 
     /* ── 履歴 ── */
-    .history-card { background:var(--surface); margin:12px 16px; border-radius:var(--radius); box-shadow:var(--shadow); padding:20px 18px; }
-    .history-card h2 { font-size:18px; font-weight:800; margin-bottom:4px; letter-spacing:0.01em; }
-    .hist-add-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:var(--primary-soft); border:1px solid var(--primary-line); border-radius:var(--radius-md); padding:10px 12px; margin:8px 0 4px; }
-    .hist-add-label { font-size:14px; font-weight:700; color:var(--primary-dark); }
-    .hist-add-btn { position:relative; display:inline-flex; align-items:center; gap:6px; background:var(--primary); color:#fff; font-size:14px; font-weight:800; border-radius:var(--radius-sm); padding:9px 14px; cursor:pointer; white-space:nowrap; }
-    .hist-add-btn:active { background:var(--primary-dark); }
+    /* 会員の平均は54歳。文字は15px以上・押す所は44px以上・薄い灰色の文字は使わない（オーナー指示 2026-12-31） */
+    #view-history { --hist-sub:#5F5852; padding-bottom:8px; }
+    .history-card { background:var(--surface); margin:12px 16px; border-radius:var(--radius); box-shadow:var(--shadow); padding:18px 16px; }
+    .history-card h2 { font-size:18px; font-weight:800; margin-bottom:10px; letter-spacing:0.01em; }
+    .hist-sub { font-size:16px; font-weight:600; color:var(--hist-sub); line-height:1.6; font-variant-numeric:tabular-nums; }
+    .hw-main { display:flex; align-items:baseline; flex-wrap:wrap; gap:0 10px; }
+    .hw-lbl { font-size:17px; font-weight:700; }
+    .hw-num { font-size:44px; font-weight:800; line-height:1.2; font-variant-numeric:tabular-nums; }
+    .hw-num small { font-size:20px; margin-left:2px; }
+    .hw-num.good { color:#0B7A55; }
+    .hist-cta { display:block; width:100%; min-height:52px; margin-top:14px; border-radius:var(--radius-md); font-size:17px; font-weight:800; cursor:pointer; background:var(--surface); color:#C2410C; border:2px solid var(--primary); }
+    .hist-cta.primary { background:#D9480F; border-color:#D9480F; color:#fff; }
+    .hist-week { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; }
+    .hwk-day { display:flex; flex-direction:column; align-items:center; gap:4px; padding:4px 0; border:none; background:none; color:var(--text); cursor:pointer; }
+    .hwk-dow { font-size:15px; font-weight:700; white-space:nowrap; }
+    .hwk-mark { display:flex; align-items:center; justify-content:center; width:100%; max-width:44px; aspect-ratio:1/1; border-radius:50%; font-size:19px; font-weight:800; font-variant-numeric:tabular-nums; }
+    .hwk-day.full .hwk-mark { background:#D9480F; color:#fff; }
+    .hwk-day.some .hwk-mark { background:#FFD9C7; color:#7C2D12; }
+    .hwk-day.none .hwk-mark { border:2px dashed #A8A099; color:var(--hist-sub); }
+    .hist-add-btn { position:relative; display:flex; align-items:center; justify-content:center; min-height:48px; margin-top:14px; border:1px solid var(--primary-line); color:#C2410C; font-size:16px; font-weight:800; border-radius:var(--radius-md); cursor:pointer; }
+    .hist-add-btn:active { background:var(--primary-soft); }
     .hist-add-btn input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
-    .history-row { display:flex; align-items:center; justify-content:space-between; padding:13px 4px; border-bottom:1px solid var(--border); }
+    .hist-chart-name { font-size:16px; font-weight:800; margin:4px 0 2px; }
+    .history-row { display:flex; align-items:center; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--border); }
     .history-row:last-child { border-bottom:none; }
-    .history-date { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; }
-    .history-date .dow { font-size:17px; color:var(--text-muted); font-weight:600; margin-left:4px; }
-    .history-count { font-size:24px; font-weight:800; color:var(--b-color); font-variant-numeric:tabular-nums; }
-    .history-unit { font-size:16px; font-weight:600; color:var(--text-muted); }
+    .history-date { font-size:19px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .history-date .dow { font-size:17px; color:var(--hist-sub); font-weight:600; margin-left:4px; }
+    .history-count { font-size:26px; font-weight:800; color:#C2410C; font-variant-numeric:tabular-nums; }
+    .history-ex { font-size:15px; font-weight:700; color:#0B7A55; white-space:nowrap; }
+    .history-unit { font-size:16px; font-weight:600; color:var(--hist-sub); }
     .history-empty { text-align:center; padding:40px 16px; color:var(--text-muted); font-size:17px; line-height:1.9; }
     .month-acc { border-bottom:1px solid var(--border); }
     .month-acc summary { list-style:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 4px; font-size:17px; font-weight:700; cursor:pointer; -webkit-tap-highlight-color:transparent; }
@@ -719,11 +741,11 @@
     .diary-note { font-size:15px; color:var(--primary-dark); font-weight:700; margin-top:6px; min-height:18px; }
     /* 食事アルバム（履歴から「その日に何を食べたか」を見返す） */
     .history-row.has-album { border-bottom:none; padding-bottom:6px; }
-    .hist-thumbs { display:flex; gap:5px; padding:0 4px 12px; border-bottom:1px solid var(--border); overflow-x:auto; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    .hist-thumbs { display:flex; gap:6px; padding:0 0 14px; border-bottom:1px solid var(--border); overflow-x:auto; cursor:pointer; -webkit-tap-highlight-color:transparent; }
     .month-acc .hist-thumbs { padding-left:12px; }
-    .hist-thumbs img, .hist-thumbs .ht-txt { width:46px; height:46px; flex-shrink:0; border-radius:8px; object-fit:cover; background:var(--surface-2, #F5F1EC); }
+    .hist-thumbs img, .hist-thumbs .ht-txt { width:62px; height:62px; flex-shrink:0; border-radius:8px; object-fit:cover; background:var(--surface-2, #F5F1EC); }
     .hist-thumbs .ht-txt { display:flex; align-items:center; justify-content:center; font-size:20px; }
-    .hist-thumbs .ht-more { align-self:center; font-size:14px; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap; }
+    .hist-thumbs .ht-more { align-self:center; font-size:16px; font-weight:800; color:var(--hist-sub); padding:0 4px; white-space:nowrap; }
     .album-sub { font-size:15px; color:var(--text-muted); font-weight:700; margin:-4px 0 12px; text-align:left; }
     .album-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; text-align:left; }
     .album-item { border:1px solid var(--border); border-radius:12px; overflow:hidden; background:var(--surface); }
@@ -739,10 +761,10 @@
     .album-item .ai-foods .af-b { flex-shrink:0; font-weight:800; white-space:nowrap; }
     .album-item .ai-foods li.is-b .af-b { color:var(--b-color); }
     .album-empty { font-size:15px; color:var(--text-muted); line-height:1.8; padding:12px 4px; text-align:left; }
-    .chart-hint { font-size:14px; color:var(--text-muted); margin-top:4px; }
+    .chart-hint { font-size:15px; color:var(--hist-sub); margin-top:6px; }
     #weight-overlay, #hist-edit-overlay, #copy-picker-overlay, #meal-album-overlay { display:none; position:fixed; inset:0; z-index:500; background:rgba(23,19,16,0.5); backdrop-filter:blur(2px); align-items:center; justify-content:center; padding:24px; }
     #weight-overlay.show, #hist-edit-overlay.show, #copy-picker-overlay.show { display:flex; }
-    .hist-edit-btn { background:var(--surface); border:1px solid var(--primary-line); color:var(--primary-dark); border-radius:var(--radius-sm); padding:8px 14px; font-size:15px; font-weight:800; cursor:pointer; flex-shrink:0; margin-left:10px; white-space:nowrap; }
+    .hist-edit-btn { background:var(--surface); border:1px solid var(--primary-line); color:var(--primary-dark); border-radius:var(--radius-sm); min-height:44px; padding:8px 14px; font-size:16px; font-weight:800; cursor:pointer; flex-shrink:0; margin-left:12px; white-space:nowrap; }
     .hist-edit-btn:active { border-color:var(--primary); color:var(--primary); background:var(--primary-soft); }
     .record-subnav { display:flex; gap:3px; margin:8px 16px 4px; padding:3px; border-radius:var(--radius-md); background:#EAE6E0; }
     .rsub-btn { flex:1; padding:10px 2px; border:none; border-radius:11px; background:transparent; font-size:16px; font-weight:700; color:#6F6862; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; transition:all 0.15s; }
@@ -832,15 +854,13 @@
     .weight-save-btn { width:100%; margin-top:14px; padding:14px; border:none; border-radius:var(--radius-md); background:var(--primary); color:white; font-size:18px; font-weight:700; cursor:pointer; transition:transform 0.1s; }
     .weight-save-btn:active { transform:scale(0.985); }
     .weight-cancel { width:100%; margin-top:8px; padding:10px; border:none; border-radius:var(--radius-md); background:none; color:var(--text-muted); font-size:17px; font-weight:700; cursor:pointer; }
-    .history-total { background:var(--primary-soft); border-radius:var(--radius-md); padding:14px 16px; margin-top:14px; }
-    .history-avg-title { font-size:17px; font-weight:800; color:#A14417; margin-bottom:10px; }
-    .history-avg-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
-    .history-avg-cell { background:#fff; border-radius:10px; padding:8px 4px; text-align:center; }
-    .history-avg-cell .lbl { font-size:14px; font-weight:700; color:var(--text-muted); }
-    .history-avg-cell .val { font-size:26px; font-weight:800; color:var(--b-color); font-variant-numeric:tabular-nums; line-height:1.3; }
-    .history-avg-cell .val small { font-size:15px; font-weight:700; }
-    .history-avg-cell .days { font-size:13px; color:var(--text-muted); }
-    .history-avg-note { font-size:14px; color:var(--text-muted); line-height:1.6; margin-top:10px; }
+    .history-avg-grid { display:grid; grid-template-columns:repeat(3, 1fr); }
+    .history-avg-cell { padding:2px 4px; text-align:center; }
+    .history-avg-cell + .history-avg-cell { border-left:1px solid var(--border); }
+    .history-avg-cell .lbl { font-size:15px; font-weight:700; color:var(--hist-sub); }
+    .history-avg-cell .val { font-size:28px; font-weight:800; color:var(--text); font-variant-numeric:tabular-nums; line-height:1.3; }
+    .history-avg-cell .val small { font-size:16px; font-weight:700; }
+    .history-avg-note { font-size:16px; font-weight:600; color:var(--hist-sub); line-height:1.6; margin-top:10px; text-align:center; }
 
     /* ── ボトムナビ ── */
     .bnav { position:fixed; bottom:0; left:0; right:0; display:flex; background:rgba(255,255,255,0.92); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border-top:1px solid var(--border); z-index:150; padding-bottom:env(safe-area-inset-bottom,0); }
@@ -1013,6 +1033,7 @@
       <div class="gm-track"><div class="gm-zone"></div><div class="gm-fill"></div></div>
     </div>
   </div>
+  <div id="next-meal-tip" hidden aria-live="polite"><span class="nmt-icon">💡</span><ul></ul></div>
   <div id="ex-deduct-bar" style="display:none;text-align:center;padding:6px 4px 8px;font-size:17px;font-weight:600;color:var(--text)">
     🏃 運動で －<span id="ex-deduct-num" style="font-size:18px;font-weight:800;font-variant-numeric:tabular-nums">0</span> カウント
   </div>
@@ -1099,28 +1120,35 @@
 </div>
 
 <div id="view-history" style="display:none">
+  <!-- 並び順：①体重がどれだけ変わったか ②この7日間こまめに記録できたか ③グラフ ④平均 ⑤日ごと（オーナー指示 2026-12-31） -->
+  <div class="history-card" id="hist-weight-card">
+    <h2>⚖️ 体重の変化</h2>
+    <div id="hist-weight-summary"></div>
+    <button class="hist-cta" id="hist-weight-cta" onclick="historyGoRecord('weight')" style="display:none">今日の体重を記録する</button>
+  </div>
+  <div class="history-card" id="hist-week-card">
+    <h2>📝 <span id="hist-week-title">この7日間の食事記録</span></h2>
+    <div class="hist-week" id="hist-week"></div>
+    <div class="chart-hint">数字は、その日に記録した回数です</div>
+    <button class="hist-cta primary" id="hist-food-cta" onclick="historyGoRecord('food')" style="display:none">今日の食事を記録する</button>
+  </div>
+  <div class="history-card" id="weight-chart-wrap" style="display:none">
+    <h2>📈 体重とBカウントのグラフ</h2>
+    <div id="weight-chart"></div>
+    <div class="chart-hint">👆 日付を押すと、その日の食事が見られます</div>
+  </div>
+  <div class="history-card" id="history-total" style="display:none">
+    <h2>🍽️ あなたの1日平均Bカウント</h2>
+    <div class="history-avg-grid" id="history-avg-grid"></div>
+    <div class="history-avg-note" id="history-avg-note"></div>
+  </div>
   <div class="history-card">
-    <h2>📊 Bカウント＆体重の履歴</h2>
-    <div class="hist-add-row">
-      <span class="hist-add-label">📝 記録がない日にも後から記入できます</span>
-      <label class="hist-add-btn">
-        日付を選んで記入
-        <input type="date" id="hist-add-date" onchange="openHistEditForPicked(this.value)">
-      </label>
-    </div>
-    <div class="history-total" id="history-total" style="display:none">
-      <div class="history-avg-title">🍽️ あなたの1日平均Bカウント</div>
-      <div class="history-avg-grid" id="history-avg-grid"></div>
-      <div class="history-avg-note" id="history-avg-note"></div>
-    </div>
-    <div id="weight-chart-wrap" style="display:none;margin-top:16px">
-      <div style="font-size:16px;font-weight:800;margin-bottom:6px;line-height:1.6">
-        <span style="color:#FF6B35">🍽️ Bカウント（左）</span> ／ <span style="color:#10B981">🏃 運動（棒）</span> ／ <span style="color:#2563EB">⚖️ 体重（右）</span>
-      </div>
-      <div id="weight-chart"></div>
-      <div class="chart-hint">👆 グラフの日付をタップすると、その日に食べたものを見返せます</div>
-    </div>
-    <div id="history-list" style="margin-top:16px"></div>
+    <h2>📅 日ごとの記録</h2>
+    <div id="history-list"></div>
+    <label class="hist-add-btn">
+      日付を選んで記入する
+      <input type="date" id="hist-add-date" onchange="openHistEditForPicked(this.value)">
+    </label>
   </div>
 </div>
 
@@ -2926,10 +2954,101 @@ function updateDailyTotal() {
   // 今日の3目標（Bカウント・タンパク質・野菜）を達成したら、
   // マスコット猫「キーラン君」のダンスを出す（今日を表示中のときだけ）。
   if (!_editingDate) maybeCelebrateGoals(net, proteinTotal, vegTotal);
+  renderNextMealTip(net, proteinTotal, vegTotal, allItems.length);
 
   // 採点タブを開いたまま解析が終わったときも、判定と点数を最新にする
   const cv = document.getElementById('view-chara');
   if (cv && cv.style.display !== 'none') renderChara();
+}
+
+// ═══════════════════════════════════════════
+//  次の食事のひとこと（オーナー指示 2026-12-31）
+// ═══════════════════════════════════════════
+// 「毎食のワンポイントアドバイスはいらない。その日の目標を達成するために次の食事をどうすればいいかを、上に2〜3行で」。
+// AIは呼ばず、今日の合計と目標から作る（待ち時間も費用も増やさない）。今日を表示しているときだけ出す。
+function _jstHourFloat() {
+  try {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tokyo', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date());
+    const h = parseInt(p.find(x => x.type === 'hour').value, 10) % 24;
+    const m = parseInt(p.find(x => x.type === 'minute').value, 10);
+    return h + m / 60;
+  } catch (_) { const d = new Date(); return d.getHours() + d.getMinutes() / 60; }
+}
+// 次の食事の呼び名と、今日このあと残っている食事の回数（朝4:00〜10:30／昼〜16:00／夜。こまめポイントと同じ区切り）
+function nextMealSlot(hour) {
+  if (hour >= 4 && hour < 10.5) return { name: '昼ごはん', left: 2 };
+  if (hour >= 10.5 && hour < 16) return { name: '夜ごはん', left: 1 };
+  if (hour >= 16 && hour < 21)  return { name: '夜ごはん', left: 1 };
+  return { name: '残りの食事', left: 0 };   // 21時以降・深夜
+}
+// ※ 読み込み中にも呼ばれるので const にしない（後ろの const を先に読むとアプリ全体が止まる）
+function _fmtTip(n) { return (Math.round(n * 10) / 10).toString().replace(/\.0$/, ''); }
+// 表示から切り離した文面づくり（テストでも確かめる）。最大3行。
+function nextMealTipLines(o) {
+  const { net, protein, veg, recordCount, tgt, pt, vegTarget, hour } = o;
+  if (!recordCount) return [];
+  const slot = nextMealSlot(hour);
+  const lines = [];   // 1行がスマホで1行に収まる長さ（約22字）にする
+  if (tgt) {
+    if (isFinite(tgt.max)) {
+      const rest = tgt.max - net;
+      if (rest < 0) {
+        lines.push(`Bは${_fmtTip(-rest)}回オーバー。${slot.name}は主食なしで`);
+      } else if (rest < 1) {
+        lines.push(`${slot.name}はBあと${_fmtTip(rest)}回。主食は少なめに`);
+      } else if (slot.left >= 2) {
+        lines.push(`昼と夜は1食B${_fmtTip(Math.floor(rest / slot.left * 2) / 2)}まで。主食＋主菜でOK`);
+      } else {
+        lines.push(`${slot.name}はBあと${_fmtTip(rest)}回まで。主食＋主菜でOK`);
+      }
+    } else if (net < tgt.min) {
+      lines.push(`Bあと${_fmtTip(tgt.min - net)}回。${slot.name}も主食をしっかり`);
+    }
+  }
+  if (pt && protein < pt.min) {
+    const d = Math.round(pt.min - protein);
+    const how = d >= 40 ? '肉・魚を多めに' : d >= 20 ? '卵2個・納豆・豆腐' : 'ゆで卵・ヨーグルト';
+    lines.push(`タンパク質あと${d}g（${how}）`);
+  }
+  if (veg < vegTarget) {
+    const d = Math.round(vegTarget - veg);
+    const how = d >= 200 ? 'サラダ＋野菜のおかず' : d >= 100 ? 'サラダか具だくさん汁' : '小鉢1つ';
+    lines.push(`野菜あと${d}g（${how}）`);
+  }
+  // タンパク質・野菜が足りていて、Bも目標の範囲に入っていれば、ひとことだけ
+  const bInRange = tgt && net >= tgt.min && (!isFinite(tgt.max) || net <= tgt.max);
+  const nutrientShort = (pt && protein < pt.min) || veg < vegTarget;
+  // 目標が決まっていない（性別・目標・体重が未設定）ときは「達成」とは言わない（checkGoalsAchieved と同じ考え方）
+  if (!tgt || !pt) {
+    if (!lines.length) lines.push('設定で性別・目標・体重を入れると目安が出ます');
+    return lines.slice(0, 3);
+  }
+  if (!nutrientShort && bInRange) {
+    const rest = tgt && isFinite(tgt.max) ? tgt.max - net : null;
+    return [rest != null && rest > 0
+      ? `目標達成！このあとはBあと${_fmtTip(rest)}回まで`
+      : '今日の目標はそろっています。この調子で！'];
+  }
+  if (!lines.length) lines.push('今日の目標はそろっています。この調子で！');
+  return lines.slice(0, 3);
+}
+// 画面に戻ったとき・1分ごとに、今の時刻で作り直す（記録が変わらなくても「昼ごはん→夜ごはん」が進むように）
+function refreshNextMealTip() { if (window._nmtLast) renderNextMealTip.apply(null, window._nmtLast); }
+function _nmtOnVisible() { if (!document.hidden) refreshNextMealTip(); }
+document.addEventListener('visibilitychange', _nmtOnVisible);
+setInterval(refreshNextMealTip, 60000);
+function renderNextMealTip(net, protein, veg, recordCount) {
+  window._nmtLast = [net, protein, veg, recordCount];   // 時間帯が変わったら同じ合計で作り直す
+  const el = document.getElementById('next-meal-tip');
+  if (!el) return;
+  const lines = _editingDate ? [] : nextMealTipLines({
+    net, protein, veg, recordCount,
+    tgt: getGoalTarget(getProfile()), pt: getProteinTarget(),
+    vegTarget: VEG_TARGET_G, hour: _jstHourFloat(),
+  });
+  if (!lines.length) { el.hidden = true; return; }
+  el.querySelector('ul').innerHTML = lines.map(t => `<li>${esc(t)}</li>`).join('');
+  el.hidden = false;
 }
 
 // ═══════════════════════════════════════════
@@ -5147,7 +5266,7 @@ function renderResults(mealId) {
             ? `<div class="text-entry-recap">📝 入力内容：${esc(item.text)}</div>`
             : ''}
         ${(item.previewSrc && item.note && item.note.trim()) ? `<div class="text-entry-recap">📝 補足：${esc(item.note)}</div>` : ''}
-        ${item.result.advice ? `<div class="advice-row"><div class="icon">💡</div><p>${esc(item.result.advice)}</p></div>` : ''}
+        <!-- 1食ごとのアドバイス（result.advice）は出さない（オーナー指示 2026-12-31）。代わりに上の「次の食事のひとこと」 -->
         <div class="food-list-wrap">
           ${buildFoodRows(item.result.foods, mealId, item.id)}
         </div>
@@ -6978,6 +7097,91 @@ function historyAverages(daily, today) {
   });
 }
 
+// 体重の変化：通算（最初の記録 → いちばん新しい記録）と、この30日。
+// 減量・増量・維持のどれが目標かで「良い変化」が違うので、目標に近い変化のときだけ緑にする（悪い変化を赤で責めない）。
+function historyWeightSummary(daily, today, goalKey) {
+  const ws = (daily || []).filter(d => d.weight != null && d.date <= today)
+    .slice().sort((a, b) => a.date.localeCompare(b.date));
+  if (!ws.length) return null;
+  const r1 = v => Math.round(v * 10) / 10 || 0;   // || 0 は「-0」を避けるため
+  const first = ws[0], last = ws[ws.length - 1];
+  const from = (() => { const d = new Date(today + 'T00:00:00'); d.setDate(d.getDate() - 30); return d.toLocaleDateString('sv-SE'); })();
+  const recent = ws.filter(d => d.date >= from);
+  const total = ws.length >= 2 ? r1(last.weight - first.weight) : null;
+  const good = total != null && (goalKey === 'cut' ? total < 0 : goalKey === 'bulk' ? total > 0
+    : goalKey === 'maintain' ? Math.abs(total) <= 1 : false);
+  return { first, last, total, good,
+    d30: recent.length >= 2 ? r1(recent[recent.length - 1].weight - recent[0].weight) : null };
+}
+
+function _paintHistoryWeight(daily) {
+  const today = getTodayJST();
+  const tgt = getGoalTarget(getProfile());
+  const s = historyWeightSummary(daily, today, tgt && tgt.goalKey);
+  const md = x => { const d = new Date(x + 'T00:00:00'); return (x.slice(0, 4) === today.slice(0, 4) ? '' : `${d.getFullYear()}/`) + `${d.getMonth() + 1}/${d.getDate()}`; };
+  const signed = v => v === 0 ? '±0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1);
+  const el = document.getElementById('hist-weight-summary');
+  if (!s) {
+    el.innerHTML = '<div class="hist-sub">体重を記録すると、ここに変化が出ます。</div>';
+  } else if (s.total == null) {
+    el.innerHTML = `<div class="hw-main"><span class="hw-lbl">いま</span><span class="hw-num">${s.last.weight}<small>kg</small></span></div>
+      <div class="hist-sub">次に記録すると、変化が出ます。</div>`;
+  } else {
+    el.innerHTML = `<div class="hw-main"><span class="hw-lbl">はじめから</span><span class="hw-num${s.good ? ' good' : ''}">${signed(s.total)}<small>kg</small></span></div>
+      <div class="hist-sub">${md(s.first.date)} ${s.first.weight}kg → ${md(s.last.date)} ${s.last.weight}kg</div>
+      ${s.d30 != null ? `<div class="hist-sub">この30日では ${signed(s.d30)}kg</div>` : ''}`;
+  }
+  document.getElementById('hist-weight-cta').style.display =
+    daily.some(d => d.date === today && d.weight != null) ? 'none' : '';
+}
+
+// この7日間（今日を含む）の食事の記録回数。丸の数字＝その日に記録した回数（写真・文章・コピー）。
+// 回数は食事アルバムの件数。アルバムに無くB回数だけ入っている日は「✓」。
+function historyWeek(daily, albumDays, today, todayCount) {
+  const byDate = {};
+  (daily || []).forEach(d => { byDate[d.date] = d; });
+  const out = [];
+  for (let i = 6; i >= 0; i--) {
+    const dt = new Date(today + 'T00:00:00'); dt.setDate(dt.getDate() - i);
+    const date = dt.toLocaleDateString('sv-SE');
+    const b = byDate[date] ? byDate[date].b_count : null;
+    let n = ((albumDays && albumDays[date]) || []).length;
+    if (i === 0 && todayCount != null) n = todayCount || n;
+    // アルバムが読めているのに記録が無く B0 の日は、運動だけの日なので「食事の記録あり」にしない
+    const recorded = n > 0 || (b != null && (b > 0 || (!albumDays && i > 0)));
+    out.push({ date, n, recorded, isToday: i === 0 });
+  }
+  return out;
+}
+
+function _paintHistoryWeek() {
+  const host = document.getElementById('hist-week');
+  if (!host) return;
+  // 過去の日を編集している間は state がその日の記録なので、今日の回数には使わない
+  const todayCount = _editingDate ? null : state.food.items.filter(i => i.result).length;
+  const days = historyWeek(Object.values(_histDaily), _mealAlbum && _mealAlbum.days, getTodayJST(), todayCount);
+  const done = days.filter(d => d.recorded).length;
+  document.getElementById('hist-week-title').textContent = `この7日間で ${done}日 記録`;
+  host.innerHTML = days.map(d => {
+    const dt = new Date(d.date + 'T00:00:00');
+    const cls = !d.recorded ? 'none' : (d.n >= MIN_MEALS_FOR_FULL_SCORE ? 'full' : 'some');
+    const act = d.recorded ? `openMealAlbum('${d.date}')` : (d.isToday ? "historyGoRecord('food')" : `openHistEdit('${d.date}')`);
+    const label = `${dt.getMonth() + 1}/${dt.getDate()} ` + (!d.recorded ? '記録なし・押して記入' : (d.n ? `${d.n}回記録` : '記録あり'));
+    return `<button class="hwk-day ${cls}" onclick="${act}" aria-label="${label}">
+      <span class="hwk-dow">${d.isToday ? '今日' : WEEKDAY_JA[dt.getDay()]}</span>
+      <span class="hwk-mark">${!d.recorded ? '＋' : (d.n || '✓')}</span></button>`;
+  }).join('');
+  document.getElementById('hist-food-cta').style.display = days[6].recorded ? 'none' : '';
+}
+
+// 履歴から今日の記録へ。過去の日を編集している途中なら、保存して今日に戻してから開く
+function historyGoRecord(sub) {
+  if (_editingDate) exitPastEdit();
+  if (sub === 'weight') { openWeightRecord(); return; }
+  _recordSub = 'food';
+  switchView('main');
+}
+
 function _paintHistory(daily) {
   const listEl  = document.getElementById('history-list');
   const totalEl = document.getElementById('history-total');
@@ -6991,12 +7195,10 @@ function _paintHistory(daily) {
       <div class="history-avg-cell">
         <div class="lbl">${a.label}</div>
         <div class="val">${a.avg != null ? `${a.avg.toFixed(1)}<small>回</small>` : '—'}</div>
-        <div class="days">${a.days > 0 ? `${a.days}日分` : '記録なし'}</div>
       </div>`).join('');
     const tgt = getGoalTarget(getProfile());
     document.getElementById('history-avg-note').innerHTML =
-      '記録した日だけで計算（今日は除く）。'
-      + (tgt ? `目標は<span style="white-space:nowrap">1日 B${tgt.label}</span>（${tgt.goalName}）です。` : '');
+      tgt ? `目標は<span style="white-space:nowrap">1日 B${tgt.label}</span>（${tgt.goalName}）` : '';
     totalEl.style.display = '';
   } else {
     totalEl.style.display = 'none';
@@ -7009,16 +7211,20 @@ function _paintHistory(daily) {
   // 編集用に保持
   _histDaily = {};
   daily.forEach(d => { _histDaily[d.date] = d; });
+  _paintHistoryWeight(daily);
+  _paintHistoryWeek();
 
   if (daily.length === 0) {
-    listEl.innerHTML = '<div class="history-empty">まだ記録がありません。<br>食事を記録すると毎日24時に自動保存され、<br>ここにBカウントと体重が表示されます。</div>';
+    listEl.innerHTML = '<div class="history-empty">まだ記録がありません。<br>食事を記録すると、ここに出ます。</div>';
     return;
   }
   // 一覧の各行はBカウントとひとこと日記のみ表示（体重はグラフと編集画面で確認できる）
   const rowHtml = d => {
     const countHtml = (d.b_count != null)
       ? `<span class="history-count">B${fmtCount(d.b_count)}</span>`
-      : `<span class="history-unit">記録なし</span>`;
+      : `<span class="history-unit">食事の記録なし</span>`;
+    const ex = getExBCountForDate(d.date);
+    const exHtml = ex > 0 ? `<div class="history-ex">🏃 運動 −${fmtCount(ex)}</div>` : '';
     const diaryHtml = d.diary
       ? `<div class="history-diary">📝 ${esc(d.diary)}</div>`
       : '';
@@ -7026,22 +7232,22 @@ function _paintHistory(daily) {
       <div class="history-row" data-hist-date="${d.date}">
         <div class="history-date">${fmtDate(d.date)}<span class="dow">(${dow(d.date)})</span></div>
         <div style="display:flex;align-items:center">
-          <div style="text-align:right">${countHtml}${diaryHtml}</div>
+          <div style="text-align:right">${countHtml}${exHtml}${diaryHtml}</div>
           <button class="hist-edit-btn" onclick="openHistEdit('${d.date}')" title="この日の記録を編集">編集</button>
         </div>
       </div>`;
   };
 
-  // 今月はそのまま表示し、先月以前は「◯月」のアコーディオンにまとめる（タップで展開）
+  // 直近14日はそのまま表示し、それより前は「◯月」のアコーディオンにまとめる（タップで展開）。
+  // 以前は「今月」で区切っていたため、月初めは一覧がほとんど空になっていた。
   const todayStr = getTodayJST();
-  const curMonth = todayStr.slice(0, 7);
+  const recentFrom = (() => { const d = new Date(todayStr+'T00:00:00'); d.setDate(d.getDate()-13); return d.toLocaleDateString('sv-SE'); })();
   const curYear  = todayStr.slice(0, 4);
   const groups = {};
-  daily.forEach(d => { const mk = d.date.slice(0, 7); (groups[mk] = groups[mk] || []).push(d); });
+  daily.filter(d => d.date < recentFrom).forEach(d => { const mk = d.date.slice(0, 7); (groups[mk] = groups[mk] || []).push(d); });
   const monthKeys = Object.keys(groups).sort((a, b) => b.localeCompare(a));
-  listEl.innerHTML = monthKeys.map(mk => {
+  listEl.innerHTML = daily.filter(d => d.date >= recentFrom).map(rowHtml).join('') + monthKeys.map(mk => {
     const rows = groups[mk].map(rowHtml).join('');
-    if (mk === curMonth) return rows;
     const [y, m] = mk.split('-');
     const label = (y === curYear) ? `${parseInt(m)}月` : `${y}年${parseInt(m)}月`;
     return `
@@ -7067,6 +7273,9 @@ async function loadHistory() {
   } else {
     listEl.innerHTML = '<div class="history-empty">読み込み中…</div>';
     document.getElementById('history-total').style.display = 'none';
+    _histDaily = {};
+    _paintHistoryWeight([]);
+    _paintHistoryWeek();
   }
 
   // 2) サーバーの全期間履歴を取得し、マージして描画し直す（他端末・過去分・DB復元を反映）
@@ -7082,92 +7291,75 @@ async function loadHistory() {
   }
 }
 
-// 体重の折れ線グラフ（SVG・外部ライブラリ不使用）
-// 左軸=Bカウント（食事の折れ線＋運動の棒）／右軸=体重（折れ線）の二軸グラフ
+// 体重（上の折れ線）とBカウント（下の棒）のグラフ（SVG・外部ライブラリ不使用）。
+// 以前は1枚に左右2つの目盛りを重ねていて読みにくかったため、上下に分けた（オーナー指摘 2026-12-31）。
+// 横軸は実際の日付の間隔。日付は上下で共通なので「Bが少ない時期に体重が下がった」が縦に見比べられる。
 function renderWeightChart(daily) {
   const wrap = document.getElementById('weight-chart-wrap');
   const host = document.getElementById('weight-chart');
   if (!wrap || !host) return;
   const pts = (daily||[]).filter(d => d.weight != null || d.b_count != null).slice().sort((a,b) => a.date.localeCompare(b.date));
   if (pts.length < 2) {
-    if (pts.length === 1) {
-      wrap.style.display = '';
-      host.innerHTML = `<div style="font-size:17px;color:var(--text-muted);padding:6px 0">2日以上記録すると推移グラフが表示されます。</div>`;
-    } else {
-      wrap.style.display = 'none';
-    }
+    wrap.style.display = pts.length ? '' : 'none';
+    host.innerHTML = pts.length ? '<div class="hist-sub">2日以上記録すると、グラフが出ます。</div>' : '';
     return;
   }
   wrap.style.display = '';
-  const W = 340, H = 180, padL = 26, padR = 30, padT = 16, padB = 26;
-  const innerH = H - padT - padB;
-  const n = pts.length;
-  const X = i => padL + (W - padL - padR) * (n === 1 ? 0.5 : i / (n - 1));
-  const round1 = v => Math.round(v * 10) / 10;
-
-  // 各日の運動Bカウント（ローカルの運動ログから）
-  const exArr = pts.map(p => getExBCountForDate(p.date));
-
-  // 左軸：Bカウント（整数単位で切り上げ）
-  const bVals = pts.map(p => p.b_count != null ? p.b_count : 0).concat(exArr);
-  let bmax = Math.ceil(Math.max(...bVals, 0));
-  if (bmax < 1) bmax = 1;
-  const YB = b => padT + innerH * (1 - b / bmax);
-
-  // 右軸：体重
-  const ws = pts.filter(p => p.weight != null).map(p => p.weight);
-  const hasW = ws.length > 0;
-  let wmin = 0, wmax = 1;
-  if (hasW) { wmin = Math.min(...ws); wmax = Math.max(...ws); if (wmin === wmax) { wmin -= 1; wmax += 1; } }
-  const YW = w => padT + innerH * (1 - (w - wmin) / (wmax - wmin));
-
+  const W = 340, padL = 34, padR = 14;
+  const t = s => Date.parse(s + 'T00:00:00Z') / 86400000;
+  const t0 = t(pts[0].date), span = t(pts[pts.length-1].date) - t0;
+  const X = p => padL + 8 + (W - padL - padR - 16) * (t(p.date) - t0) / span;
+  const f = v => v.toFixed(1);
   const fmtD = s => { const d = new Date(s+'T00:00:00'); return `${d.getMonth()+1}/${d.getDate()}`; };
-
-  // 運動の棒グラフ（左軸スケール・消費したBカウント分）
-  const barW = Math.max(2, Math.min(12, (W - padL - padR) / n * 0.5));
-  const bars = exArr.map((ex, i) => {
-    if (!ex || ex <= 0) return '';
-    const x = X(i) - barW / 2;
-    const yTop = YB(ex);
-    return `<rect x="${x.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${(H - padB - yTop).toFixed(1)}" fill="#10B981" opacity="0.55" rx="1.5"/>`;
-  }).join('');
-
-  // 折れ線（食事B＝橙、体重＝青）
-  const bPts = pts.map((p,i) => ({ i, v: p.b_count })).filter(o => o.v != null);
-  const wPts = pts.map((p,i) => ({ i, v: p.weight })).filter(o => o.v != null);
-  const bLine = bPts.length >= 2
-    ? `<polyline points="${bPts.map(o => `${X(o.i).toFixed(1)},${YB(o.v).toFixed(1)}`).join(' ')}" fill="none" stroke="#FF6B35" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : '';
-  const wLine = wPts.length >= 2
-    ? `<polyline points="${wPts.map(o => `${X(o.i).toFixed(1)},${YW(o.v).toFixed(1)}`).join(' ')}" fill="none" stroke="#2563EB" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : '';
-  const bDots = bPts.map(o => `<circle cx="${X(o.i).toFixed(1)}" cy="${YB(o.v).toFixed(1)}" r="2.6" fill="#FF6B35"/>`).join('');
-  const wDots = wPts.map(o => `<circle cx="${X(o.i).toFixed(1)}" cy="${YW(o.v).toFixed(1)}" r="2.6" fill="#2563EB"/>`).join('');
-
-  // 目盛（最大・中間・最小/0）＋中央の補助線
-  const bmid = Math.floor(bmax / 2);
-  const bmidY = YB(bmid);
-  const wmid = round1((wmin + wmax) / 2);
-  const midLine = `<line x1="${padL}" y1="${bmidY.toFixed(1)}" x2="${W-padR}" y2="${bmidY.toFixed(1)}" stroke="#E5E7EB" stroke-width="1" stroke-dasharray="3 3"/>`;
-  const leftLab =
-      `<text x="2" y="${(padT+4)}" font-size="9" fill="#FF6B35">${bmax}</text>`
-    + (bmid > 0 ? `<text x="2" y="${(bmidY+3).toFixed(1)}" font-size="9" fill="#FF6B35">${bmid}</text>` : '')
-    + `<text x="2" y="${(H-padB)}" font-size="9" fill="#FF6B35">0</text>`;
-  const rightLab = hasW
-    ? `<text x="${W-2}" y="${(padT+4)}" font-size="9" fill="#2563EB" text-anchor="end">${round1(wmax)}</text>`
-    + `<text x="${W-2}" y="${(bmidY+3).toFixed(1)}" font-size="9" fill="#2563EB" text-anchor="end">${wmid}</text>`
-    + `<text x="${W-2}" y="${(H-padB)}" font-size="9" fill="#2563EB" text-anchor="end">${round1(wmin)}</text>` : '';
-  const xLab = `<text x="${X(0).toFixed(1)}" y="${H-6}" font-size="9" fill="#9CA3AF" text-anchor="start">${fmtD(pts[0].date)}</text>`
-    + `<text x="${X(n-1).toFixed(1)}" y="${H-6}" font-size="9" fill="#9CA3AF" text-anchor="end">${fmtD(pts[n-1].date)}</text>`;
-
-  const axisL = `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H-padB}" stroke="#000" stroke-width="1"/>`;
-  const axisR = `<line x1="${W-padR}" y1="${padT}" x2="${W-padR}" y2="${H-padB}" stroke="#000" stroke-width="1"/>`;
-  const axisX = `<line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="#000" stroke-width="1"/>`;
+  const SUB = '#5F5852';
+  const text = (x, y, s, o = {}) => `<text x="${f(x)}" y="${f(y)}" font-size="${o.size || 13}" font-weight="${o.bold ? 800 : 600}" fill="${o.fill || SUB}" text-anchor="${o.anchor || 'start'}"${o.bold ? ' stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke"' : ''}>${s}</text>`;
+  const hline = (y, dash, c) => `<line x1="${padL}" y1="${f(y)}" x2="${W-padR}" y2="${f(y)}" stroke="${c || '#E3DED8'}" stroke-width="${dash ? 1.5 : 1}"${dash ? ' stroke-dasharray="5 4"' : ''}/>`;
   // 日付ごとのタップ領域（透明）：その日の食事アルバムを開く
-  const hit = pts.map((p, i) => {
-    const x0 = i === 0 ? padL : (X(i - 1) + X(i)) / 2;
-    const x1 = i === n - 1 ? W - padR : (X(i) + X(i + 1)) / 2;
-    return `<rect x="${x0.toFixed(1)}" y="0" width="${Math.max(1, x1 - x0).toFixed(1)}" height="${H}" fill="transparent" style="cursor:pointer" onclick="openMealAlbum('${p.date}')"/>`;
+  const hit = H => pts.map((p, i) => {
+    const x0 = i === 0 ? 0 : (X(pts[i-1]) + X(p)) / 2;
+    const x1 = i === pts.length - 1 ? W : (X(p) + X(pts[i+1])) / 2;
+    return `<rect x="${f(x0)}" y="0" width="${f(Math.max(1, x1 - x0))}" height="${H}" fill="transparent" style="cursor:pointer" onclick="openMealAlbum('${p.date}')"/>`;
   }).join('');
-  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">${midLine}${axisL}${axisR}${axisX}${bars}${bLine}${wLine}${bDots}${wDots}${leftLab}${rightLab}${xLab}${hit}</svg>`;
+  const svg = (H, body, name) => `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block" role="img" aria-label="${name}">${body}${hit(H)}</svg>`;
+  // 日付はいちばん下のグラフにだけ付ける（Bの記録が無い期間は体重のグラフに付ける）
+  const days = H => text(X(pts[0]) - 8, H - 6, fmtD(pts[0].date), { size: 14 }) + text(W - padR, H - 6, fmtD(pts[pts.length-1].date), { size: 14, anchor: 'end' });
+  const bs = pts.filter(p => p.b_count != null);
+  let out = '';
+
+  // ── 上：体重 ──
+  const ws = pts.filter(p => p.weight != null);
+  if (ws.length) {
+    const bottom = bs.length ? 14 : 36, H = 136 + bottom, top = 28;
+    let lo = Math.min(...ws.map(p => p.weight)), hi = Math.max(...ws.map(p => p.weight));
+    // 0.3kgほどの日々の揺れが急な坂に見えないよう、目盛りの幅は最低2kgとる
+    if (hi - lo < 2) { const mid = (hi + lo) / 2; lo = mid - 1; hi = mid + 1; }
+    const Y = w => top + (H - top - bottom) * (hi - w) / (hi - lo);
+    const step = [1, 2, 5, 10, 20, 50].find(s => (hi - lo) / s <= 4) || 100;
+    let grid = '';
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) grid += hline(Y(v)) + text(padL - 6, Y(v) + 4.5, v, { anchor: 'end' });
+    const line = ws.length > 1 ? `<polyline points="${ws.map(p => `${f(X(p))},${f(Y(p.weight))}`).join(' ')}" fill="none" stroke="#1D4ED8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` : '';
+    const r = ws.length > 20 ? 2.5 : 4;
+    const last = ws[ws.length-1];
+    const dots = ws.map(p => `<circle cx="${f(X(p))}" cy="${f(Y(p.weight))}" r="${p === last ? 5.5 : r}" fill="#1D4ED8"/>`).join('');
+    const lx = X(last);
+    const lab = text(Math.min(Math.max(lx, padL + 28), W - 2), Y(last.weight) - 11, `${last.weight}kg`, { size: 16, bold: true, fill: '#1D4ED8', anchor: lx > W - 50 ? 'end' : 'middle' });
+    out += '<div class="hist-chart-name" style="color:#1D4ED8">体重（kg）</div>' + svg(H, grid + line + dots + lab + (bs.length ? '' : days(H)), '体重の推移');
+  }
+
+  // ── 下：Bカウント（目標の上限を超えた日だけ赤） ──
+  if (bs.length) {
+    const H = 128, top = 20, base = H - 26;
+    const tgt = getGoalTarget(getProfile());
+    const max = tgt && isFinite(tgt.max) ? tgt.max : null;   // 増量は上限なし
+    const bmax = Math.max(Math.ceil(Math.max(...bs.map(p => p.b_count))), max || 0, 1);
+    const Y = b => top + (base - top) * (1 - b / bmax);
+    const bw = Math.max(3, Math.min(16, (W - padL - padR) / (span + 1) * 0.7));
+    const bars = bs.map(p => `<rect x="${f(X(p) - bw/2)}" y="${f(Y(p.b_count))}" width="${f(bw)}" height="${f(base - Y(p.b_count))}" rx="2" fill="${max && p.b_count > max ? '#DC2626' : '#FF6B35'}"/>`).join('');
+    const goal = max ? hline(Y(max), true, SUB) + text(padL - 6, Y(max) + 4.5, max, { anchor: 'end' }) : text(padL - 6, top + 4.5, bmax, { anchor: 'end' });
+    out += `<div class="hist-chart-name" style="color:#C2410C">1日のBカウント${max ? `<span class="hist-sub">（点線は目標の上限 B${fmtCount(max)}）</span>` : ''}</div>`
+      + svg(H, hline(base) + text(padL - 6, base + 4.5, 0, { anchor: 'end' }) + bars + goal + days(H), '1日のBカウントの推移');
+  }
+  host.innerHTML = out;
 }
 
 // ═══════════════════════════════════════════
@@ -7194,6 +7386,7 @@ function loadMealAlbum(force) {
 
 function _paintHistoryThumbs() {
   if (!_mealAlbum || !_mealAlbum.days) return;
+  _paintHistoryWeek();
   document.querySelectorAll('#history-list .history-row[data-hist-date]').forEach(row => {
     const date = row.getAttribute('data-hist-date');
     const next = row.nextElementSibling;
@@ -7201,7 +7394,7 @@ function _paintHistoryThumbs() {
     const items = _mealAlbum.days[date] || [];
     row.classList.toggle('has-album', items.length > 0);
     if (!items.length) return;
-    const MAX = 6;
+    const MAX = 4;
     const strip = document.createElement('div');
     strip.className = 'hist-thumbs';
     strip.setAttribute('onclick', `openMealAlbum('${date}')`);
@@ -7337,7 +7530,8 @@ function exitPastEdit() {
   const date = _editingDate;
   clearTimeout(_mealSyncTimer);   // 保留中の同期を止め、最新を即送信
   if (date) {
-    submitDailyMeals(date, buildMealsPayload());
+    // 保存が終わってからアルバムを取り直す（足した・消した写真が履歴にすぐ出るように）
+    Promise.resolve(submitDailyMeals(date, buildMealsPayload())).then(() => _mealAlbumPromise).then(() => loadMealAlbum(true)).catch(() => {});
     const foodTotal = state.food.items.filter(i=>i.result).reduce((a,i)=>a+(i.result.total_b_count||0),0);
     submitDailyB(Math.max(0, foodTotal - getExBCountForDate(date)), date);
   }
