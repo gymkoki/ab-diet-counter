@@ -168,9 +168,9 @@
     .food-list-wrap { border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden; background:var(--surface); }
     .food-row { display:grid; grid-template-columns:1fr auto; gap:6px; padding:12px 14px; border-bottom:1px solid var(--border); align-items:start; }
     .food-row:last-child { border-bottom:none; }
-    .food-name { font-size:18px; font-weight:700; margin-bottom:4px; }
-    .food-meta { font-size:17px; color:var(--text-muted); line-height:1.6; }
-    .food-badge { display:inline-flex; padding:2px 8px; border-radius:999px; font-size:15px; font-weight:700; margin-right:4px; letter-spacing:0.02em; }
+    .food-name { font-size:18px; font-weight:700; min-width:0; }
+    .food-meta { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; font-size:16px; color:var(--text-muted); line-height:1.6; }
+    .food-badge { display:inline-flex; padding:2px 8px; border-radius:999px; font-size:15px; font-weight:700; letter-spacing:0.02em; }
     .badge-b { background:var(--primary-soft); color:var(--b-color); }
     .badge-a { background:#E5F6F4; color:#0B8378; }
     /* 量の直し（うどん2玉・肉200gなど、写真では分からない量をワンタップで補正する）。
@@ -180,11 +180,8 @@
     .qty-btn { padding:7px 13px; border:1px solid var(--border); border-radius:999px; background:var(--surface); font-family:inherit; font-size:15px; font-weight:800; color:#5C564F; cursor:pointer; transition:all 0.15s; }
     .qty-btn:active { background:var(--primary-soft); }
     .qty-btn.on { background:var(--primary); border-color:var(--primary-dark); color:#fff; }
-    .qty-tag { font-size:14px; font-weight:800; color:var(--primary); }
-    .food-cnt { text-align:right; }
-    .food-cnt .n { font-size:20px; font-weight:800; color:var(--b-color); line-height:1; font-variant-numeric:tabular-nums; }
-    .food-cnt .n.zero { color:var(--a-color); }
-    .food-cnt .u { font-size:15px; color:var(--text-muted); }
+    .food-cnt { text-align:right; font-size:20px; font-weight:800; color:var(--b-color); line-height:1.35; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .food-cnt.zero { color:var(--a-color); }
 
     .item-result-card { border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; margin-bottom:12px; background:var(--surface); box-shadow:var(--shadow-sm); }
     .item-result-header { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; background:#FAF8F6; border-bottom:1px solid var(--border); font-size:17px; font-weight:700; }
@@ -5453,37 +5450,36 @@ const QTY_FACTORS = [
   { f: 2,   label: '2倍' },
 ];
 
+// カロリーは数字だけを取り出して1回だけ出す（「1個・約140kcal」のような文字列や「204」にも対応。読めなければ出さない）
+function foodKcalText(v) {
+  const m = String(v ?? '').match(/\d[\d,.]*(?:\s*[〜～~-]\s*\d[\d,.]*)?(?=\s*kcal)/) || String(v ?? '').match(/^\s*約?\s*(\d[\d,.]*)\s*$/);
+  return m ? `${m[1] || m[0]}kcal` : '';
+}
+
+// 食材の行に出すのは、名前・A/B食材・カロリー・タンパク質と野菜・量の倍率・Bカウントだけ（オーナー指示 2026-12-31）。
+// 量の文（amount）と計算式（reason）は画面に出さない。データとしては残す。
 function buildFoodRows(foods, mealId, itemId) {
   const canFix = mealId !== undefined && itemId !== undefined;
   return (foods||[]).map((food, fi) => {
     const isB = food.category === 'B' || food.category === 'Good B' || food.category === 'グッドB';
-    const badgeClass = isB ? 'badge-b' : 'badge-a';
-    const badgeLabel = isB ? 'B食材' : 'A食材';
-    const unitLabel  = isB ? 'Bカウント' : 'A食材';
-    const kcalLabel = (typeof food.kcal_per_serving === 'string' && food.kcal_per_serving.includes('kcal'))
-      ? food.kcal_per_serving
-      : `約${food.kcal_per_serving}kcal`;
+    const facts = [
+      foodKcalText(food.kcal_per_serving) && `<span>${foodKcalText(food.kcal_per_serving)}</span>`,
+      (food.protein_g && food.protein_g > 0) ? `<span style="white-space:nowrap">タンパク質${Math.round(food.protein_g)}g</span>` : '',
+      (food.veg_g && food.veg_g > 0) ? `<span style="white-space:nowrap">野菜${Math.round(food.veg_g)}g</span>` : '',
+    ].filter(Boolean).join(' ');
     return `
       <div class="food-row">
-        <div>
-          <div class="food-name">${esc(food.name)}</div>
-          <div class="food-meta">
-            <span class="food-badge ${badgeClass}">${badgeLabel}</span>
-            ${kcalLabel}${food.amount ? ` ・ ${esc(food.amount)}` : ''}${(food.protein_g && food.protein_g > 0) ? ` ・ <span style="white-space:nowrap">タンパク質${Math.round(food.protein_g)}g</span>` : ''}${(food.veg_g && food.veg_g > 0) ? ` ・ <span style="white-space:nowrap">野菜${Math.round(food.veg_g)}g</span>` : ''}
-          </div>
-          ${''/* 計算式（reason）は画面に出さない（オーナー指示 2026-12-25：「250gとかの計算はよく分からんので消して」） */}
-        </div>
-        <div class="food-cnt">
-          <div class="n ${!isB?'zero':''}">${isB ? fmtCount(food.b_count) : '−'}</div>
-          <div class="u">${unitLabel}</div>
+        <div class="food-name">${esc(food.name)}</div>
+        <div class="food-cnt ${!isB ? 'zero' : ''}">${isB ? `B ${fmtCount(food.b_count)}` : '−'}</div>
+        <div class="food-meta">
+          <span class="food-badge ${isB ? 'badge-b' : 'badge-a'}">${isB ? 'B食材' : 'A食材'}</span>${facts}
         </div>
         ${canFix ? `
         <div class="qty-row">
-          <span class="qty-lbl">量が違う？</span>
+          <span class="qty-lbl">量</span>
           ${QTY_FACTORS.map(q => `
-            <button class="qty-btn ${food.qtyFactor === q.f ? 'on' : ''}"
+            <button class="qty-btn ${food.qtyFactor === q.f ? 'on' : ''}" aria-label="量を${q.label}に直す"
                     onclick="setFoodQty('${mealId}',${itemId},${fi},${q.f})">${q.label}</button>`).join('')}
-          ${food.qtyFactor ? `<span class="qty-tag">×${food.qtyFactor}に修正済み</span>` : ''}
         </div>` : ''}
       </div>`;
   }).join('');

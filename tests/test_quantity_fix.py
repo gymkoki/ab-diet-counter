@@ -126,8 +126,6 @@ def test_bcount_stays_in_half_steps():
 
 
 def test_amount_shows_that_it_was_fixed():
-    """直したことが画面に残ること（あとで見ても分かるように）。"""
-    body = _fn("setFoodQty")
-    assert "×${next}" in body
-    html = _html()
-    assert "に修正済み" in html
+    """直したことは、押した倍率のボタンの色で分かること（文字の「×2に修正済み」は 2026-12-31 に消した）。"""
+    assert "food.qtyFactor === q.f ? 'on' : ''" in _fn("buildFoodRows")
+    assert "×${next}" in _fn("setFoodQty"), "量のデータに倍率が残っていない"
