@@ -875,6 +875,27 @@
     .summary-row .val { font-size:18px; font-weight:700; color:var(--text); }
     .btn-reedit { width:100%; margin-top:18px; padding:13px; border-radius:var(--radius-md); border:1px solid var(--primary-line); background:var(--surface); color:var(--primary-dark); font-size:17px; font-weight:700; cursor:pointer; }
     .btn-reedit:active { background:var(--primary-soft); }
+    /* 設定：目標の大きな表示・Bカウントのめやす・畳んだ欄（オーナー指示 2026-12-31） */
+    .set-goal-num { font-size:34px; font-weight:900; line-height:1.3; color:var(--primary-dark); font-variant-numeric:tabular-nums; }
+    .set-goal-num small { font-size:18px; font-weight:700; color:var(--text); margin-right:8px; }
+    .set-goal-today { margin-top:10px; padding:12px 14px; border-radius:var(--radius-sm); background:var(--primary-soft); font-size:18px; font-weight:800; line-height:1.5; }
+    .set-goal-today.over { background:#FEE2E2; color:#B91C1C; }
+    .set-goal-sub { margin-top:10px; font-size:16px; color:var(--text-muted); line-height:1.6; overflow-wrap:anywhere; }
+    .set-btns { display:flex; gap:8px; margin-top:14px; }
+    .set-btns button { flex:1; min-width:0; margin-top:0; padding:13px 4px; font-size:17px; }
+    .set-link { display:block; width:100%; margin-top:6px; padding:10px; border:none; background:transparent; color:var(--text-muted); font-size:16px; font-weight:700; cursor:pointer; }
+    .bg-row { display:flex; align-items:center; gap:14px; padding:11px 0; border-top:1px solid var(--border); font-size:17px; line-height:1.5; }
+    .bg-row b { flex:0 0 72px; text-align:center; padding:5px 0; border-radius:999px; font-size:17px; font-weight:800; background:var(--primary-soft); color:var(--primary-dark); }
+    .bg-row b.zero { background:#E3F5F1; color:#0B7A6B; }
+    .set-fold { padding:0; }
+    .set-fold summary { display:flex; align-items:center; gap:8px; padding:17px 20px; font-size:17px; font-weight:800; line-height:1.4; cursor:pointer; list-style:none; }
+    .set-fold summary::-webkit-details-marker { display:none; }
+    .set-fold summary::after { content:'›'; font-size:24px; line-height:1; color:var(--text-muted); transition:transform .15s; }
+    .set-fold details[open] summary::after { transform:rotate(90deg); }
+    .set-fold summary .ttl { flex:1; min-width:0; }
+    .set-fold summary .st { flex-shrink:0; font-size:15px; font-weight:700; color:var(--text-muted); }
+    .set-fold summary .st.todo { padding:2px 10px; border-radius:999px; background:var(--primary-soft); color:var(--primary-dark); }
+    .set-fold .fold-body { padding:0 20px 20px; }
 
     /* ── lightbox ── */
     #lightbox { display:none; position:fixed; inset:0; z-index:600; background:rgba(12,10,9,0.92); align-items:center; justify-content:center; cursor:zoom-out; }
@@ -1299,14 +1320,17 @@
       <a href="/legal/privacy" target="_blank" rel="noopener" style="color:#85807A">プライバシーポリシー</a>
     </div>
   </div>
+  <!-- 設定のいちばん上は「1日のBの目標」と「今日あとどれくらい食べられるか」（オーナー指示 2026-12-31） -->
   <div class="setting-card" id="profile-summary-card" style="display:none">
-    <h2>📋 現在の設定</h2>
-    <div class="summary-row"><span class="lbl">お名前</span><span class="val" id="sum-name">-</span></div>
-    <div class="summary-row"><span class="lbl">身長</span><span class="val" id="sum-height">-</span></div>
-    <div class="summary-row"><span class="lbl">体重</span><span class="val" id="sum-weight">-</span></div>
-    <div class="summary-row"><span class="lbl">性別</span><span class="val" id="sum-gender">-</span></div>
-    <div class="summary-row"><span class="lbl">目標とする体格</span><span class="val" id="sum-goal">-</span></div>
-    <button class="btn-reedit" onclick="openProfileEdit()">✏️ 再編集する</button>
+    <h2 id="set-goal-title">🎯 あなたの目標</h2>
+    <div class="set-goal-num" id="set-goal-num"></div>
+    <div class="set-goal-today" id="set-goal-today"></div>
+    <div class="set-goal-sub" id="set-goal-sub"></div>
+    <div class="set-btns">
+      <button class="btn-save" onclick="goRecordFood()">📷 食事を記録</button>
+      <button class="btn-reedit" onclick="openWeightRecord()">⚖️ 体重を記録</button>
+    </div>
+    <button class="set-link" onclick="openProfileEdit()">✏️ 目標・プロフィールを変更</button>
   </div>
   <div class="setting-card" id="profile-edit-card">
     <h2>⚙️ プロフィール設定</h2>
@@ -1331,26 +1355,40 @@
     <button class="btn-save" onclick="saveProfile()">保存する</button>
     <div id="profile-saved-msg" style="display:none;text-align:center;margin-top:10px;color:var(--a-color);font-weight:700;font-size:17px">✅ 保存しました</div>
   </div>
-  <div class="setting-card">
-    <h2>🍚 コピーご飯（よく食べる食事）</h2>
+  <div class="setting-card" id="b-guide">
+    <h2>🍽️ Bカウントのめやす</h2>
+    <p style="font-size:17px;line-height:1.7;margin-bottom:12px"><strong>ご飯1杯がB1</strong>。1日の合計を目標と比べると、食べ過ぎかどうかが分かります。</p>
+    <div class="bg-row"><b class="zero">B0</b><span>野菜・豆腐・鶏むね肉・卵1個</span></div>
+    <div class="bg-row"><b>B0.5</b><span>ご飯半分・バナナ1本・卵2個</span></div>
+    <div class="bg-row"><b>B1</b><span>ご飯1杯・うどん1人前</span></div>
+    <div class="bg-row"><b>B2〜3</b><span>ラーメン・カレー・丼・定食</span></div>
+  </div>
+  <div class="setting-card set-fold" id="copymeal-card">
+    <details>
+    <summary><span class="ttl">🍚 コピーご飯（よく食べる食事）</span><span class="st" id="copymeal-count"></span></summary>
+    <div class="fold-body">
     <p style="font-size:17px;color:var(--text-muted);line-height:1.6;margin-bottom:10px">よく食べる食事を登録すると、写真なしでワンタップ記録できます。</p>
     <div id="copymeals-list"></div>
     <div id="copy-add-status" style="display:none;text-align:center;padding:10px;color:var(--text-muted);font-size:17px"></div>
     <button class="btn-save" onclick="startAddCopyMeal()">📷 写真から登録</button>
-    <button class="btn-save" style="margin-top:8px;background:#6366F1" onclick="toggleCopyTextForm()">✏️ 文章で登録する</button>
+    <button class="btn-reedit" style="margin-top:8px" onclick="toggleCopyTextForm()">✏️ 文章で登録する</button>
     <div id="copy-text-form" style="display:none;margin-top:12px;border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--bg)">
       <label style="display:block;font-size:17px;font-weight:700;margin-bottom:4px">食事の名前・内容</label>
       <textarea id="copy-text-name" maxlength="500" rows="3" placeholder="例：コンビニのおにぎり2個、鶏むね肉サラダ&#10;（長い内容の貼り付けもOK・500字まで）" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:18px;box-sizing:border-box;margin-bottom:8px;font-family:inherit;resize:vertical"></textarea>
       <p style="font-size:15px;color:var(--text-muted);line-height:1.6;margin:0 0 12px">AIがBカウント・タンパク質・野菜を<strong>自動で計算</strong>します。</p>
       <button class="btn-save" id="copy-text-save-btn" onclick="saveCopyMealText()">🤖 この内容で登録する</button>
     </div>
+    </div>
+    </details>
   </div>
   <!-- アカウント（メールアドレスだけ・パスワードなし。2026-12-27）：メールに届く6桁のコードでログイン。
        初めてのアドレスなら今の記録に結びつく（記録は移さない）。機種変更・別の端末では同じアドレスで同じ記録に入れる。
        メールアドレスはサーバーに元の形では残らない（ハッシュだけ）。オーナー指示 2026-11-15：会員に案内するまで画面に出さない。 -->
   {% if account_ui %}
-  <div class="setting-card" id="account-card">
-    <h2>📧 メールアドレスで登録・ログイン</h2>
+  <div class="setting-card set-fold" id="account-card">
+    <details>
+    <summary><span class="ttl">📧 メールアドレスで登録・ログイン</span><span class="st" id="account-badge"></span></summary>
+    <div class="fold-body">
     <div id="account-registered" style="display:none">
       <p style="font-size:17px;line-height:1.7;margin-bottom:6px">✅ 登録済みです<span id="account-email-hint"></span></p>
       <p id="account-gym" style="display:none;font-size:16px;line-height:1.6;margin:0 0 6px;color:#065F46;font-weight:700">🏋️ ジム会員様として確認できました</p>
@@ -1374,25 +1412,35 @@
     <div id="account-status" style="display:none;text-align:center;margin-top:10px;font-size:17px;font-weight:700;line-height:1.6"></div>
     <!-- オーナー指示 2026-12-27：ジム会員様でない方への当面のご案内（有料化を始めるときに見直す） -->
     <p id="account-free-note" style="font-size:14px;color:var(--text-muted);line-height:1.7;margin:12px 0 0;padding:10px 12px;background:var(--bg);border-radius:10px">リオールジムの会員プラン契約をしていない方でも、当面の間は無料でご利用いただけます。年末年始にABダイエットの大改定を行っております。（奥松）</p>
+    </div>
+    </details>
   </div>
   {% endif %}
-  <div class="setting-card">
-    <h2>🔗 スマホ・パソコンでデータを共有</h2>
+  <div class="setting-card set-fold" id="link-card">
+    <details>
+    <summary><span class="ttl">🔗 スマホ・パソコンでデータを共有</span></summary>
+    <div class="fold-body">
     <p style="font-size:17px;color:var(--text-muted);line-height:1.6;margin-bottom:10px">複数の端末で<strong>同じ記録</strong>を使えます。①いつもの端末でコードを発行 → ②もう一方の端末で入力。</p>
     <button class="btn-save" onclick="issueLinkCode()">① 連携コードを発行する</button>
     <div id="link-code-display" style="display:none;text-align:center;margin-top:12px"></div>
     <div style="border-top:1px solid var(--border);margin:18px 0"></div>
     <label class="setting-label">② もう一方の端末で発行したコードを入力</label>
     <input class="setting-input" type="text" id="link-code-input" inputmode="numeric" maxlength="6" placeholder="例：123456" autocomplete="one-time-code">
-    <button class="btn-save" style="background:#6366F1" onclick="redeemLinkCode()">この端末を連携する</button>
+    <button class="btn-reedit" onclick="redeemLinkCode()">この端末を連携する</button>
     <div id="link-status" style="display:none;text-align:center;margin-top:10px;font-size:17px;font-weight:700"></div>
+    </div>
+    </details>
   </div>
-  <div class="setting-card">
-    <h2>✉️ 修正希望・ご要望</h2>
+  <div class="setting-card set-fold" id="feedback-card">
+    <details>
+    <summary><span class="ttl">✉️ 修正希望・ご要望</span></summary>
+    <div class="fold-body">
     <p style="font-size:17px;color:var(--text-muted);line-height:1.6;margin-bottom:10px">ご要望・不具合・B判定の修正希望などをお送りください。</p>
     <textarea id="feedback-text" maxlength="5000" placeholder="例：〇〇がA判定になりますが、Bにしてほしいです" style="width:100%;min-height:100px;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:18px;font-family:inherit;resize:vertical;box-sizing:border-box"></textarea>
     <div id="feedback-status" style="display:none;text-align:center;padding:8px;font-size:17px;color:var(--text-muted)"></div>
     <button class="btn-save" style="margin-top:10px" onclick="sendFeedback()">送信する</button>
+    </div>
+    </details>
   </div>
 </div>
 
@@ -2023,6 +2071,14 @@ function _maskEmail(email) {
   return m[1].slice(0, 2) + '*'.repeat(Math.max(2, m[1].length - 2)) + '@' + m[2];
 }
 
+// 設定の畳んである欄を開いて、そのカードを返す（ほかの画面から案内するとき用）
+function openSettingFold(id) {
+  const card = document.getElementById(id);
+  const d = card && card.querySelector('details');
+  if (d) d.open = true;
+  return card;
+}
+
 async function loadAccountStatus() {
   if (!document.getElementById('account-card')) return;   // 会員に案内するまで画面に出さない（2026-11-15）
   try {
@@ -2035,6 +2091,8 @@ async function loadAccountStatus() {
     const ok = d.registered && d.this_device !== false;
     if (reg) reg.style.display = ok ? '' : 'none';
     if (form) form.style.display = ok ? 'none' : '';
+    const badge = document.getElementById('account-badge');
+    if (badge) { badge.textContent = ok ? '✅ 登録済み' : '未登録'; badge.classList.toggle('todo', !ok); }
     const gym = document.getElementById('account-gym');
     if (gym) gym.style.display = (d.registered && d.gym) ? '' : 'none';
     const note = document.getElementById('account-free-note');
@@ -2115,7 +2173,7 @@ function openAccountRequired(msg) {
   closeMemberGate();
   switchView('settings');
   setTimeout(() => {
-    const card = document.getElementById('account-card');
+    const card = openSettingFold('account-card');
     if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     _setAccountStatus(msg || 'ご利用には、メールアドレスの登録（ログイン）が必要です。', true);
   }, 300);
@@ -2126,7 +2184,7 @@ function openAccountLoginFromGate() {
   closeMemberGate();
   switchView('settings');
   setTimeout(() => {
-    const card = document.getElementById('account-card');
+    const card = openSettingFold('account-card');
     if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const inp = document.getElementById('acc-email');
     if (inp) inp.focus({ preventScroll: true });
@@ -3783,9 +3841,9 @@ async function startBillingCheckout() {
       closeBillingOverlay();
       switchView('settings');
       setTimeout(() => {
-        const card = document.getElementById('account-card');
+        const card = openSettingFold('account-card');
         if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        _setAccountStatus('お申し込みの前に、メールアドレスとパスワードを登録してください。', true);
+        _setAccountStatus('お申し込みの前に、メールアドレスを登録してください。', true);
       }, 300);
       btn.disabled = false; btn.textContent = '申し込む（お支払いページへ）';
       return;
@@ -4410,7 +4468,7 @@ function openCopyPicker(mealId) {
   document.getElementById('copy-pick-hint').style.display = meals.length > 1 ? '' : 'none';
   document.getElementById('copy-add-btn').style.display = hasMeals ? '' : 'none';
   if (!hasMeals) {
-    list.innerHTML = '<div class="copy-empty">まだ登録がありません。<br>右下の「設定」→「コピーご飯を追加」から登録できます。</div>';
+    list.innerHTML = '<div class="copy-empty">まだ登録がありません。<br>右下の「設定」→「🍚 コピーご飯」から登録できます。</div>';
   } else {
     list.innerHTML = meals.map(cm => `
       <button class="copy-item" id="copy-pick-${cm.id}" onclick="toggleCopyPick('${cm.id}')">
@@ -4601,6 +4659,8 @@ function renderCopyMealsList() {
   const el = document.getElementById('copymeals-list');
   if (!el) return;
   const meals = getCopyMeals();
+  const cnt = document.getElementById('copymeal-count');
+  if (cnt) cnt.textContent = meals.length ? `${meals.length}件` : '';
   if (!meals.length) {
     el.innerHTML = '<div class="copy-empty">まだ登録がありません。下のボタンから追加できます。</div>';
     return;
@@ -5934,11 +5994,11 @@ function saveProfile() {
   const msg = document.getElementById('profile-saved-msg');
   msg.style.display = 'block';
   setTimeout(() => msg.style.display = 'none', 2000);
-  renderProfileSummary();   // 「現在の設定」を更新
+  renderProfileSummary();   // 「目標」カードを更新
   updateDailyTotal();       // ヘッダーの目標表示を更新
 }
 
-// 「現在の設定」カードに保存済みの値を表示。設定済みなら編集フォームは隠す。
+// 「目標」カードに保存済みの値を表示。設定済みなら編集フォームは隠す。
 function renderProfileSummary() {
   const card = document.getElementById('profile-summary-card');
   const editCard = document.getElementById('profile-edit-card');
@@ -5950,18 +6010,49 @@ function renderProfileSummary() {
     if (editCard) editCard.style.display = '';   // 初回は入力フォームを表示
     return;
   }
-  const genderLabel = p.gender === 'male' ? '男性' : p.gender === 'female' ? '女性' : '未設定';
-  const goalLabel   = p.goal ? GOAL_NAMES[p.goal] : '未設定';
-  document.getElementById('sum-name').textContent = p.name || '未設定';
-  document.getElementById('sum-height').textContent = p.height ? `${p.height} cm` : '未設定';
-  document.getElementById('sum-weight').textContent = p.weight ? `${p.weight} kg` : '未設定';
-  document.getElementById('sum-gender').textContent = genderLabel;
-  document.getElementById('sum-goal').textContent   = goalLabel;
+  const t = getGoalTarget(p);
+  document.getElementById('set-goal-title').textContent = p.name ? `🎯 ${p.name}さんの目標` : '🎯 あなたの目標';
+  document.getElementById('set-goal-num').innerHTML = t ? `<small>1日</small>B ${t.label}` : '';
+  const today = document.getElementById('set-goal-today');
+  const st = goalTodayText(t, _todayBForSettings());
+  today.textContent = st.text;
+  today.classList.toggle('over', st.over);
+  today.style.display = st.text ? '' : 'none';
+  document.getElementById('set-goal-sub').textContent = [
+    p.goal ? GOAL_NAMES[p.goal] : '',
+    p.gender === 'male' ? '男性' : p.gender === 'female' ? '女性' : '',
+    p.weight ? `体重 ${p.weight}kg` : '',
+    p.height ? `身長 ${p.height}cm` : '',
+  ].filter(Boolean).join('・');
   card.style.display = '';
   if (editCard) editCard.style.display = 'none';  // 設定済みなら編集フォームは隠す
 }
 
-// 「再編集する」ボタンで入力フォームを表示
+// 今日のB合計（記録が無ければ null、過去の日を開いているときは undefined＝出さない）
+function _todayBForSettings() {
+  if (_editingDate) return undefined;
+  if (!MEALS.some(m => state[m.id].items.some(i => i.result))) return null;
+  const v = parseFloat(document.getElementById('daily-total-count')?.textContent);
+  return isNaN(v) ? undefined : v;
+}
+// 目標に対して今日どうなのかを1文で言う（表示から切り離してテストする）
+function goalTodayText(t, b) {
+  if (!t) return { text: '性別と目標を選ぶと、1日のBの目標が出ます。', over: false };
+  if (b === undefined) return { text: '', over: false };
+  if (b === null) return { text: '今日の食事は、まだ記録がありません', over: false };
+  if (b > t.max) return { text: `今日は B${fmtCount(b)}：B${fmtCount(b - t.max)} 食べ過ぎです`, over: true };
+  if (!isFinite(t.max)) {
+    return { text: b >= t.min ? `今日は B${fmtCount(b)}：目標達成です` : `今日は B${fmtCount(b)}：目標まで あとB${fmtCount(t.min - b)}`, over: false };
+  }
+  return { text: b === t.max ? `今日は B${fmtCount(b)}：目標ぴったりです` : `今日は B${fmtCount(b)}：あとB${fmtCount(t.max - b)}までOK`, over: false };
+}
+// 設定から食事の記録画面へ
+function goRecordFood() {
+  switchView('main');
+  switchRecordSub('food');
+}
+
+// 「目標・プロフィールを変更」ボタンで入力フォームを表示
 function openProfileEdit() {
   const editCard = document.getElementById('profile-edit-card');
   if (editCard) {
@@ -7515,7 +7606,7 @@ async function fillNoticePhotoStats() {
 function goRegisterEmail() {
   closeUpdateNotice();
   switchView('settings');
-  const card = document.getElementById('account-card');
+  const card = openSettingFold('account-card');
   if (card) card.scrollIntoView({ block: 'start' });
   const inp = document.getElementById('acc-email');
   if (inp && inp.offsetParent !== null) inp.focus({ preventScroll: true });
