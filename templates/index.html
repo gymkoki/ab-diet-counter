@@ -53,6 +53,11 @@
     .gm-track { order: 2; position: relative; height: 7px; border-radius: 999px; background: #E6E1DA; overflow: hidden; }
     .gm-zone { position: absolute; top: 0; bottom: 0; background: #FFCDB8; }
     .gm-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--primary); transition: width 0.3s ease; }
+    /* 次の食事のひとこと（オーナー指示 2026-12-31：毎食のアドバイスの代わりに上へ2〜3行） */
+    #next-meal-tip { display: flex; gap: 8px; align-items: flex-start; margin: 0 4px 8px; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-sm); text-align: left; }
+    #next-meal-tip[hidden] { display: none; }
+    #next-meal-tip .nmt-icon { font-size: 16px; line-height: 1.6; flex: none; }
+    #next-meal-tip ul { list-style: none; margin: 0; padding: 0; font-size: 14px; line-height: 1.6; color: #44403B; }
     .gm-tgt { order: 3; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: #6F6862; font-variant-numeric: tabular-nums; }
     .gm-alert { order: 4; display: none; align-self: flex-start; margin-top: 4px; background: #FDE8E8; color: #B91C1C; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
     .goal-meter.alert .gm-alert { display: inline-block; }
@@ -957,6 +962,7 @@
       <div class="gm-track"><div class="gm-zone"></div><div class="gm-fill"></div></div>
     </div>
   </div>
+  <div id="next-meal-tip" hidden aria-live="polite"><span class="nmt-icon">💡</span><ul></ul></div>
   <div id="ex-deduct-bar" style="display:none;text-align:center;padding:6px 4px 8px;font-size:17px;font-weight:600;color:var(--text)">
     🏃 運動で －<span id="ex-deduct-num" style="font-size:18px;font-weight:800;font-variant-numeric:tabular-nums">0</span> カウント
   </div>
@@ -2859,6 +2865,86 @@ function updateDailyTotal() {
   // 今日の3目標（Bカウント・タンパク質・野菜）を達成したら、
   // マスコット猫「キーラン君」のダンスを出す（今日を表示中のときだけ）。
   if (!_editingDate) maybeCelebrateGoals(net, proteinTotal, vegTotal);
+  renderNextMealTip(net, proteinTotal, vegTotal, allItems.length);
+}
+
+// ═══════════════════════════════════════════
+//  次の食事のひとこと（オーナー指示 2026-12-31）
+// ═══════════════════════════════════════════
+// 「毎食のワンポイントアドバイスはいらない。その日の目標を達成するために次の食事をどうすればいいかを、上に2〜3行で」。
+// AIは呼ばず、今日の合計と目標から作る（待ち時間も費用も増やさない）。今日を表示しているときだけ出す。
+function _jstHourFloat() {
+  try {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tokyo', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date());
+    const h = parseInt(p.find(x => x.type === 'hour').value, 10) % 24;
+    const m = parseInt(p.find(x => x.type === 'minute').value, 10);
+    return h + m / 60;
+  } catch (_) { const d = new Date(); return d.getHours() + d.getMinutes() / 60; }
+}
+// 次の食事の呼び名と、今日このあと残っている食事の回数（朝4:00〜10:30／昼〜16:00／夜。こまめポイントと同じ区切り）
+function nextMealSlot(hour) {
+  if (hour >= 4 && hour < 10.5) return { name: '昼ごはん', left: 2 };
+  if (hour >= 10.5 && hour < 16) return { name: '夜ごはん', left: 1 };
+  if (hour >= 16 && hour < 21)  return { name: '夜ごはん', left: 1 };
+  return { name: '残りの食事', left: 0 };   // 21時以降・深夜
+}
+// ※ 読み込み中にも呼ばれるので const にしない（後ろの const を先に読むとアプリ全体が止まる）
+function _fmtTip(n) { return (Math.round(n * 10) / 10).toString().replace(/\.0$/, ''); }
+// 表示から切り離した文面づくり（テストでも確かめる）。最大3行。
+function nextMealTipLines(o) {
+  const { net, protein, veg, recordCount, tgt, pt, vegTarget, hour } = o;
+  if (!recordCount) return [];
+  const slot = nextMealSlot(hour);
+  const lines = [];   // 1行がスマホで1行に収まる長さ（約22字）にする
+  if (tgt) {
+    if (isFinite(tgt.max)) {
+      const rest = tgt.max - net;
+      if (rest < 0) {
+        lines.push(`Bは${_fmtTip(-rest)}回オーバー。${slot.name}は主食なしで`);
+      } else if (rest < 1) {
+        lines.push(`${slot.name}はBあと${_fmtTip(rest)}回。主食は少なめに`);
+      } else if (slot.left >= 2) {
+        lines.push(`昼と夜は1食B${_fmtTip(Math.floor(rest / slot.left * 2) / 2)}まで。主食＋主菜でOK`);
+      } else {
+        lines.push(`${slot.name}はBあと${_fmtTip(rest)}回まで。主食＋主菜でOK`);
+      }
+    } else if (net < tgt.min) {
+      lines.push(`Bあと${_fmtTip(tgt.min - net)}回。${slot.name}も主食をしっかり`);
+    }
+  }
+  if (pt && protein < pt.min) {
+    const d = Math.round(pt.min - protein);
+    const how = d >= 40 ? '肉・魚を多めに' : d >= 20 ? '卵2個・納豆・豆腐' : 'ゆで卵・ヨーグルト';
+    lines.push(`タンパク質あと${d}g（${how}）`);
+  }
+  if (veg < vegTarget) {
+    const d = Math.round(vegTarget - veg);
+    const how = d >= 200 ? 'サラダ＋野菜のおかず' : d >= 100 ? 'サラダか具だくさん汁' : '小鉢1つ';
+    lines.push(`野菜あと${d}g（${how}）`);
+  }
+  // タンパク質・野菜が足りていて、Bも目標の範囲に入っていれば、ひとことだけ
+  const bInRange = tgt && net >= tgt.min && (!isFinite(tgt.max) || net <= tgt.max);
+  const nutrientShort = (pt && protein < pt.min) || veg < vegTarget;
+  if (!nutrientShort && (!tgt || bInRange)) {
+    const rest = tgt && isFinite(tgt.max) ? tgt.max - net : null;
+    return [rest != null && rest > 0
+      ? `目標達成！このあとはBあと${_fmtTip(rest)}回まで`
+      : '今日の目標はそろっています。この調子で！'];
+  }
+  if (!lines.length) lines.push('今日の目標はそろっています。この調子で！');
+  return lines.slice(0, 3);
+}
+function renderNextMealTip(net, protein, veg, recordCount) {
+  const el = document.getElementById('next-meal-tip');
+  if (!el) return;
+  const lines = _editingDate ? [] : nextMealTipLines({
+    net, protein, veg, recordCount,
+    tgt: getGoalTarget(getProfile()), pt: getProteinTarget(),
+    vegTarget: VEG_TARGET_G, hour: _jstHourFloat(),
+  });
+  if (!lines.length) { el.hidden = true; return; }
+  el.querySelector('ul').innerHTML = lines.map(t => `<li>${esc(t)}</li>`).join('');
+  el.hidden = false;
 }
 
 // ═══════════════════════════════════════════
@@ -4929,7 +5015,7 @@ function renderResults(mealId) {
             ? `<div class="text-entry-recap">📝 入力内容：${esc(item.text)}</div>`
             : ''}
         ${(item.previewSrc && item.note && item.note.trim()) ? `<div class="text-entry-recap">📝 補足：${esc(item.note)}</div>` : ''}
-        ${item.result.advice ? `<div class="advice-row"><div class="icon">💡</div><p>${esc(item.result.advice)}</p></div>` : ''}
+        <!-- 1食ごとのアドバイス（result.advice）は出さない（オーナー指示 2026-12-31）。代わりに上の「次の食事のひとこと」 -->
         <div class="food-list-wrap">
           ${buildFoodRows(item.result.foods, mealId, item.id)}
         </div>
