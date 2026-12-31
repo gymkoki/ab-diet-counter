@@ -573,21 +573,20 @@
 
   <!-- こまめポイント／リオールジムからの特別メッセージ（オーナー指示 2026-10-15） -->
   <div class="card" style="margin-bottom:20px">
-    <h2>🎁 こまめポイント・リオールジムからの特別メッセージ</h2>
+    <h2>🎁 こまめポイント</h2>
     <div style="font-size:12px;color:#9CA3AF;margin-bottom:12px;line-height:1.6">
       朝（4時〜10時半）・昼（10時半〜16時）・夜（16時〜24時）の3回とも、その時間帯のうちに記録できた日に1ポイント。
-      <b>10ポイントたまった会員だけ</b>が、下に登録した動画を見られます。
       <b>100ポイント</b>たまると、アプリに「キーラン君ステッカープレゼント」のお知らせが1回だけ出ます（達成した人は下に表示）。
-      URLが未登録のあいだは、会員には「ただいま撮影準備中」と表示されます。
-      YouTube に<b>「限定公開」</b>でアップロードし、そのURL（https://youtu.be/… など）を貼ってください。
+      10ポイントの「リオールジムからの特別メッセージ」（動画）は、オーナー指示（2026-12-31）でアプリに出さなくなりました。
     </div>
+    <!-- 特別メッセージの動画URLの登録欄（アプリに出さなくなったので隠している。2026-12-31） -->
     <div id="special-msg-now" style="font-size:13px;color:#374151;margin-bottom:10px"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <div style="display:none;gap:8px;flex-wrap:wrap;align-items:center">
       <input type="url" id="special-msg-url" placeholder="https://youtu.be/xxxxxxxxxxx"
              style="flex:1;min-width:240px;padding:9px 12px;border:1.5px solid #E5E7EB;border-radius:10px;font-size:14px;font-family:inherit">
       <button class="apikey-save" style="width:auto;padding:8px 18px;font-size:13px" onclick="saveSpecialMessage()">保存</button>
     </div>
-    <div id="special-msg-status" style="font-size:13px;margin-top:8px"></div>
+    <div id="special-msg-status" style="display:none"></div>
   </div>
 
   <!-- 有料化（2026-11-01〜・Stripe）の準備と運用 -->
@@ -2555,9 +2554,9 @@
     if (!now) return;
     try {
       const d = await (await fetch('/api/admin/special-message')).json();
-      now.innerHTML = `動画：${d.url ? '<span style="color:#065F46;font-weight:800">登録済み</span>' : '<span style="color:#B45309;font-weight:800">未登録（会員には「撮影準備中」と表示）</span>'}`
-        + `　／　ポイントを1つ以上持っている会員：<b>${d.members_with_points}</b>人`
-        + `　／　${d.goal}ポイント達成：<b>${d.members_unlocked}</b>人`
+      // 10ポイントの特別メッセージ（動画）はアプリに出さなくなったので、動画の登録状況は出さない（2026-12-31）。
+      // 100ポイントのステッカー達成者の一覧（ジムで渡すため）は今までどおり出す。
+      now.innerHTML = `ポイントを1つ以上持っている会員：<b>${d.members_with_points}</b>人`
         + stickerList(d);
       const inp = document.getElementById('special-msg-url');
       if (inp && !inp.value) inp.value = d.url || '';

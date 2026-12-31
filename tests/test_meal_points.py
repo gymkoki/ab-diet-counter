@@ -137,7 +137,7 @@ def test_only_today_records_count():
 
 def test_card_is_on_record_screen():
     html = open(INDEX, encoding="utf-8").read()
-    assert 'id="meal-points"' in html and "リオールジムからの特別メッセージ" in html
+    assert 'id="meal-points"' in html
     assert "renderMealPoints();" in re.search(r"function updateDailyTotal\(\) \{.*?\n\}", html, re.S).group(0)
 
 
@@ -179,11 +179,10 @@ def test_report_shows_mame_points_section():
 
 def test_card_wording():
     """オーナー指示 2026-10-18：「3食」を付けない → 2026-12-27：画面の名前は「こまめポイント」（「記録」も付けない）。
-    10ポイントの案内は「リオールジムから特別メッセージが見られます」（「奥松の」にしない）。"""
+    2026-12-31：10ポイントの「リオールジムからの特別メッセージ」はやめた（オーナー指示：10ポイントを超えても特別メッセージは無し）。"""
     html = open(INDEX, encoding="utf-8").read()
     assert '<span class="mpt-title">🎁 こまめポイント</span>' in html
     assert "こまめ記録ポイント" not in html, "アプリに「こまめ記録ポイント」が残っている"
-    assert "ポイント貯まると、リオールジムから特別メッセージが見られます！" in html
     shown = re.sub(r"<!--.*?-->|/\*.*?\*/|//[^\n]*", "", html, flags=re.S)
     assert "3食こまめ記録ポイント" not in shown, "画面に「3食こまめ記録ポイント」が残っている"
     assert "奥松の特別メッセージ" not in shown, "画面に「奥松の特別メッセージ」が残っている"
@@ -265,3 +264,13 @@ def test_record_button_has_no_sub_text():
     """オーナー指示 2026-12-27：「写真を追加」の下の「タップして写真を選ぶ・撮る」は消した。"""
     html = open(INDEX, encoding="utf-8").read()
     assert "タップして写真を選ぶ・撮る" not in html
+
+
+def test_special_message_is_not_shown():
+    """オーナー指示 2026-12-31：10ポイントを超えても「リオールジムからの特別メッセージ」は出さない。
+    数字は「◯ / 10pt」ではなく「◯pt」だけ（目標は100ポイントのキーラン君シール）。"""
+    html = open(INDEX, encoding="utf-8").read()
+    shown = re.sub(r"<!--.*?-->|/\*.*?\*/|//[^\n]*", "", html, flags=re.S)
+    assert "特別メッセージ" not in shown, "画面に「特別メッセージ」が残っている"
+    assert "openSpecialMessage" not in html and "special-msg-overlay" not in html and "mpt-watch" not in html
+    assert '<b id="mpt-count">0</b>pt' in html and 'id="mpt-goal"' not in html
