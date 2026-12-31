@@ -4851,6 +4851,8 @@ async function submitTextEntry(mealId) {
 //  Render strip
 // ═══════════════════════════════════════════
 function renderStrip(mealId) {
+  // 写真・文章を足した直後（解析中・体重待ち）にも、記録0件のひとことを消す（Codex 指摘）
+  try { renderFoodEmpty(); } catch (e) {}
   const strip = document.getElementById(`strip-${mealId}`);
   if (!strip) return;
   // 解析が終わった項目の写真・Bバッジは下の「食事N」カード側にすでに表示されるため、

@@ -36,6 +36,17 @@ def test_empty_state_only_when_no_records_today():
     assert "currentDate() === getTodayJST()" in fe and "n === 0" in fe
     upd = re.search(r"function updateDailyTotal\(\) \{.*?\n\}", html, re.S).group(0)
     assert "renderFoodEmpty();" in upd
+    # 写真・文章を足した直後（解析中・体重待ち）にも消す（Codex 指摘）
+    strip = re.search(r"function renderStrip\(mealId\) \{.*?\n\}", html, re.S).group(0)
+    assert "renderFoodEmpty()" in strip
+
+
+def test_admin_still_shows_sticker_winners():
+    """管理画面：特別メッセージの動画欄は隠すが、100ポイントのステッカー達成者の一覧は出す（Codex 指摘）。"""
+    admin = open(os.path.join(os.path.dirname(INDEX), "admin.html"), encoding="utf-8").read()
+    assert '<div id="special-msg-now" style="display:none">' not in admin
+    fn = re.search(r"async function loadSpecialMessage\(\) \{.*?\n  \}", admin, re.S).group(0)
+    assert "stickerList(d)" in fn and "撮影準備中" not in fn
 
 
 def test_meal_point_chips_are_bigger():
