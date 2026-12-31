@@ -305,14 +305,44 @@
     }
 
     /* ── キャラ（今日の進捗をマスコットが応援・警告） ── */
-    .chara-card { background:var(--surface); margin:12px 16px; border-radius:var(--radius); box-shadow:var(--shadow); padding:20px 18px; text-align:center; }
-    .chara-card h2 { font-size:18px; font-weight:800; margin-bottom:10px; }
-    .chara-score-row { display:flex; align-items:baseline; justify-content:center; gap:6px; }
-    .chara-score-label { font-size:16px; color:var(--text-muted); font-weight:700; }
-    .chara-score-num { font-size:56px; font-weight:900; color:var(--primary); line-height:1; }
-    .chara-score-unit { font-size:22px; font-weight:800; color:var(--primary); }
-    .chara-breakdown { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:12px; }
-    .chara-bd-chip { background:#F9FAFB; border:1px solid var(--border); border-radius:999px; padding:6px 12px; font-size:14px; font-weight:700; color:#5C564F; }
+    /* 採点タブ（オーナー指示 2026-12-31）：上から「食べ過ぎか」→「つぎにやること」→ 体重 → キャラ → 点数の内訳 → カレンダー */
+    .chara-card { background:var(--surface); margin:12px 16px; border-radius:var(--radius); box-shadow:var(--shadow); padding:16px 18px; }
+    .chara-card h2 { font-size:16px; font-weight:800; }
+    .ov-card { text-align:center; }
+    .ov-badge { display:inline-block; margin-top:10px; border-radius:999px; padding:5px 16px; font-size:16px; font-weight:800; background:#EFECE8; color:#5C564F; }
+    .ov-main { margin-top:6px; font-size:34px; font-weight:900; line-height:1.3; font-variant-numeric:tabular-nums; }
+    @media (max-width:359px) { .ov-main { font-size:27px; } }
+    .ov-pips { display:flex; justify-content:center; flex-wrap:wrap; gap:6px; margin-top:10px; }
+    .ov-pip { width:28px; height:28px; border-radius:50%; background:#E6E1DA; }
+    .ov-pip.full { background:var(--ov); }
+    .ov-pip.half { background:linear-gradient(90deg, var(--ov) 50%, #E6E1DA 50%); }
+    .ov-pip.over { background:#DC2626; }
+    .ov-pip.over.half { background:linear-gradient(90deg, #DC2626 50%, #F6CFCF 50%); }
+    .ov-count { margin-top:8px; font-size:16px; font-weight:700; color:#5C564F; font-variant-numeric:tabular-nums; }
+    .ov-hint { margin-top:10px; padding-top:10px; border-top:1px solid var(--border); font-size:14px; font-weight:600; color:#6F6862; }
+    .ov-card { --ov:#0B8A7E; }
+    .ov-card.ov-ok .ov-badge { background:#E1F4F1; color:#08685F; }
+    .ov-card.ov-just { --ov:#D98A00; }
+    .ov-card.ov-just .ov-badge, .ov-card.ov-unsure .ov-badge, .ov-card.ov-low .ov-badge { background:#FFF3D6; color:#7A5200; }
+    .ov-card.ov-unsure { --ov:#A39C95; }
+    .ov-card.ov-over .ov-badge { background:#FDE8E8; color:#B91C1C; }
+    .ov-card.ov-over .ov-main { color:#B91C1C; }
+    .chara-next-btn { display:block; width:100%; margin-top:12px; padding:14px; border:none; border-radius:var(--radius-md); background:#D9480F; color:#fff; font-size:17px; font-weight:800; cursor:pointer; }
+    .chara-weight { display:flex; align-items:center; justify-content:space-between; gap:10px; width:calc(100% - 32px); margin:12px 16px 0; padding:13px 16px; border:none; border-radius:var(--radius-md); background:var(--surface); box-shadow:var(--shadow); font-size:15px; font-weight:700; color:#44403B; text-align:left; cursor:pointer; }
+    .chara-weight b { font-size:19px; font-weight:900; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .chara-weight b.down { color:#08685F; }
+    .chara-weight .cw-go { font-size:14px; font-weight:800; color:#B4460F; white-space:nowrap; }
+    .chara-score-row { display:flex; align-items:baseline; justify-content:space-between; }
+    .chara-score-num { font-size:34px; font-weight:900; color:var(--primary-dark); line-height:1; }
+    .chara-score-unit { font-size:15px; font-weight:700; color:#6F6862; }
+    .chara-cap { margin-top:8px; background:#FFF3D6; color:#7A5200; border-radius:10px; padding:7px 12px; font-size:14px; font-weight:700; }
+    .chara-breakdown { display:flex; flex-direction:column; gap:12px; margin-top:14px; }
+    .cbd-head { display:flex; justify-content:space-between; gap:8px; font-size:15px; font-weight:700; color:#44403B; font-variant-numeric:tabular-nums; }
+    .cbd-head span:last-child { white-space:nowrap; }
+    .cbd-track { margin-top:5px; height:9px; border-radius:999px; background:#E6E1DA; overflow:hidden; }
+    .cbd-fill { height:100%; border-radius:999px; background:var(--primary); }
+    .cbd-fill.done { background:#0B8A7E; }
+    .cbd-fill.bad { background:#DC2626; }
     /* 体重の記録がしばらく無い人への誘導（キャラの上に出す） */
     #weight-nudge { display:flex; align-items:center; justify-content:space-between; gap:10px;
       margin:12px 16px 0; padding:13px 16px; border-radius:var(--radius-md);
@@ -322,7 +352,7 @@
     #weight-nudge:active { background:#FFE7D6; }
     #weight-nudge .wn-cta { flex-shrink:0; font-size:14px; font-weight:800; color:var(--primary); white-space:nowrap; }
 
-    .chara-stage { position:relative; margin:12px 16px; border-radius:var(--radius); box-shadow:var(--shadow); padding:22px 12px 16px; text-align:center; overflow:hidden; min-height:250px; cursor:pointer; }
+    .chara-stage { position:relative; margin:12px 16px; border-radius:var(--radius); box-shadow:var(--shadow); padding:22px 12px 16px; text-align:center; overflow:hidden; cursor:pointer; }
     /* ステージの背景色はイラストの地の色と揃えて、キャラが舞台に溶け込むようにする */
     .chara-stage.tier-happy { background:#FDF4E7; }
     .chara-stage.tier-funba { background:#F9ECDB; }
@@ -342,22 +372,27 @@
     .chara-cal-cell img { width:26px; height:26px; display:block; margin:1px auto 0; }
     .chara-cal-cell.today { background:var(--primary-soft); box-shadow:inset 0 0 0 1.5px var(--primary); }
     .chara-cal-cell.future .chara-cal-num { opacity:0.35; }
-    .chara-cal-legend { margin-top:10px; padding:0 4px; font-size:14px; font-weight:600; color:#5C564F; display:flex; flex-direction:column; gap:8px; }
-    .chara-cal-legend > div { display:flex; align-items:center; gap:10px; }
-    .chara-cal-legend img { width:60px; height:60px; flex-shrink:0; }
+    .chara-cal-sum { padding:0 4px 8px; font-size:15px; font-weight:700; color:#44403B; text-align:center; }
+    .chara-cal-b { display:block; font-size:12px; font-weight:800; line-height:1.3; color:#6F6862; font-variant-numeric:tabular-nums; }
+    .chara-cal-b.ok { color:#08685F; }
+    .chara-cal-b.over { color:#B91C1C; }
+    .chara-cal-legend { display:flex; justify-content:space-around; margin-top:10px; padding-top:10px; border-top:1px solid var(--border); font-size:13px; font-weight:700; color:#5C564F; text-align:center; }
+    .chara-cal-legend img { width:40px; height:40px; display:block; margin:0 auto 2px; }
+    .chara-cal-note { margin-top:8px; font-size:13px; font-weight:600; color:#6F6862; text-align:center; }
     .chara-bubble { display:inline-block; background:#fff; border:2px solid rgba(0,0,0,0.08); border-radius:16px; padding:10px 16px; font-size:18px; font-weight:800; box-shadow:var(--shadow-sm); margin-bottom:14px; }
     .tier-kiki .chara-bubble { color:#C62828; border-color:#EF9A9A; animation:ch-bubble-flash 0.8s steps(2) infinite; }
     @keyframes ch-bubble-flash { 0%,100%{transform:scale(1)} 50%{transform:scale(1.05)} }
     /* キャラは少し小さめ＋下に余白を取り、踊って動いても名札や下の文字に重ならないようにする */
     .chara-img-wrap { position:relative; display:flex; align-items:flex-end; justify-content:center; margin-bottom:24px; }
-    .chara-img { width:100%; max-width:230px; height:auto; transform-origin:50% 100%; }
+    .chara-img { width:100%; max-width:170px; height:auto; transform-origin:50% 100%; }
+    .chara-fx { position:absolute; font-size:22px; pointer-events:none; }
     /* 名札（キャラ名）：万一キャラの足が近づいても前面に出て読めるようにする */
     .chara-name-tag { position:relative; z-index:2; display:inline-block; background:rgba(255,255,255,0.92); border-radius:999px; padding:5px 14px; font-size:15px; font-weight:800; color:#5C564F; box-shadow:var(--shadow-sm); }
     /* 「点数を上げるには」カード（ステージの外の独立カード。キャラはステージ内で
        overflow:hidden によりクリップされるため、ここに重なることはない） */
     .chara-advice-card { background:var(--surface); margin:12px 16px; border-radius:var(--radius); box-shadow:var(--shadow); padding:16px 18px; }
     .chara-advice-title { font-size:15px; font-weight:800; color:#374151; margin-bottom:6px; }
-    .chara-advice-card p { font-size:17px; line-height:1.7; color:#44403B; }
+    .chara-advice-card p { font-size:17px; line-height:1.6; color:#44403B; }
     /* ── キャラのダンス：世界の有名ダンス50種＋ミームダンス30種＝計80種 ──
        表示のたびランダムで1つ再生。キャラごとのテンポは --tempo で調整
        （イラストに文字が入っているため、左右反転 scaleX(-1) は不使用）──*/
@@ -1224,24 +1259,37 @@
 
 <!-- キャラビュー（今日の進捗をマスコットが応援・警告する） -->
 <div id="view-chara" style="display:none;padding-bottom:90px">
-  <div class="chara-card">
-    <h2>🏅 今日の食事進捗</h2>
-    <div class="chara-score-row">
-      <span class="chara-score-label">100点満点中</span>
-      <span class="chara-score-num" id="chara-score-num">0</span>
-      <span class="chara-score-unit">点</span>
-    </div>
-    <div class="chara-breakdown" id="chara-breakdown"></div>
+  <!-- いちばん上は「食べ過ぎかどうか」。点数より先に、Bがあとどれくらいかを出す（オーナー指示 2026-12-31） -->
+  <div class="chara-card ov-card" id="ov-card">
+    <h2 id="ov-title">🍽️ 今日は食べ過ぎ？</h2>
+    <div class="ov-badge" id="ov-badge"></div>
+    <div class="ov-main" id="ov-main"></div>
+    <div class="ov-pips" id="ov-pips" aria-hidden="true"></div>
+    <div class="ov-count" id="ov-count"></div>
+    <div class="ov-hint">めやす：B1回 ＝ ごはん茶わん1杯くらい🍚</div>
+  </div>
+  <div class="chara-advice-card">
+    <div class="chara-advice-title">👉 つぎにやること</div>
+    <p id="chara-advice-text"></p>
+    <button class="chara-next-btn" id="chara-next-btn" onclick="onCharaNext()"></button>
   </div>
   <!-- 直近7日間に体重の記録が1件も無い人にだけ、キャラの上に出す誘導 -->
   <div id="weight-nudge" style="display:none" onclick="openWeightRecord()" role="button" tabindex="0">
     <span class="wn-text">体重を記録するとグラフが動きます！</span>
     <span class="wn-cta">⚖️ 記録する→</span>
   </div>
+  <!-- 体重の変化（2回以上記録がある人だけ）。タップで履歴のグラフへ -->
+  <button class="chara-weight" id="chara-weight" style="display:none" onclick="switchView('history')">
+    <span id="chara-weight-from"></span><b id="chara-weight-diff"></b><span class="cw-go">グラフ→</span>
+  </button>
   <div class="chara-stage" id="chara-stage" onclick="onCharaStageTap()"></div>
-  <div class="chara-advice-card">
-    <div class="chara-advice-title">💡 点数を上げるには</div>
-    <p id="chara-advice-text"></p>
+  <div class="chara-card">
+    <div class="chara-score-row">
+      <h2 id="chara-score-title">🏅 今日の点数</h2>
+      <span><span class="chara-score-num" id="chara-score-num">0</span><span class="chara-score-unit"> / 100点</span></span>
+    </div>
+    <div class="chara-cap" id="chara-cap" style="display:none"></div>
+    <div class="chara-breakdown" id="chara-breakdown"></div>
   </div>
   <!-- キャラカレンダー：日ごとに「1日の終わりのキャラ」を表示し、月の調子を一目で可視化 -->
   <div class="chara-cal-card">
@@ -1250,12 +1298,14 @@
       <span class="chara-cal-title" id="chara-cal-title"></span>
       <button class="chara-cal-nav" id="chara-cal-next" onclick="charaCalShift(1)">▶</button>
     </div>
+    <div class="chara-cal-sum" id="chara-cal-sum"></div>
     <div class="chara-cal-grid" id="chara-cal-grid"></div>
     <div class="chara-cal-legend">
-      <div><img src="/static/chara-kieran.webp?v=1" alt="">よくできている日（90点〜）：キーラン君</div>
-      <div><img src="/static/chara-funba.webp?v=1" alt="">まあまあの日（30〜89点）：成果フンバ</div>
-      <div><img src="/static/chara-kikikancho.webp?v=1" alt="">やばい日（〜29点）：危機管鳥</div>
+      <div><img src="/static/chara-kieran.webp?v=1" alt="キーラン君">90点〜</div>
+      <div><img src="/static/chara-funba.webp?v=1" alt="成果フンバ">30〜89点</div>
+      <div><img src="/static/chara-kikikancho.webp?v=1" alt="危機管鳥">〜29点</div>
     </div>
+    <div class="chara-cal-note">Bの色：緑＝目標どおり／赤＝食べ過ぎ</div>
   </div>
 </div>
 
@@ -2818,6 +2868,10 @@ function updateDailyTotal() {
   // 今日の3目標（Bカウント・タンパク質・野菜）を達成したら、
   // マスコット猫「キーラン君」のダンスを出す（今日を表示中のときだけ）。
   if (!_editingDate) maybeCelebrateGoals(net, proteinTotal, vegTotal);
+
+  // 採点タブを開いたまま解析が終わったときも、判定と点数を最新にする
+  const cv = document.getElementById('view-chara');
+  if (cv && cv.style.display !== 'none') renderChara();
 }
 
 // ═══════════════════════════════════════════
@@ -3075,32 +3129,101 @@ function calcCharaScore() {
   return s;
 }
 
-// 点数を上げるための一言アドバイス（いちばん効く1つだけ）
+// 「食べ過ぎかどうか」の判定（採点タブのいちばん上。オーナー指示 2026-12-31）。
+// 表示から切り離してテストで確かめる。tgt＝getGoalTarget() の戻り値、dayOver＝goalDayIsOver()。
+// 記録が2回以下のまま1日が終わる日は「食べ過ぎではない」と言い切らない（記録漏れを見逃すため）。
+function overeatVerdict(net, count, tgt, dayOver) {
+  if (!count) return { kind: 'none', badge: 'まだ記録がありません', main: '' };
+  if (!tgt)   return { kind: 'none', badge: '目標がまだありません', main: `B ${fmtCount(net)}回` };
+  if (isFinite(tgt.max) && net > tgt.max) {
+    return { kind: 'over', badge: '食べ過ぎです', main: `B ${fmtCount(net - tgt.max)}回オーバー` };
+  }
+  if (dayOver && count < MIN_MEALS_FOR_FULL_SCORE) {
+    return { kind: 'unsure', badge: '記録が少なくて判定できません', main: `記録 ${count}回だけ` };
+  }
+  if (net < tgt.min) {   // 体重維持・増量で、まだ目標の下限に届いていない
+    return { kind: dayOver ? 'low' : 'ok', badge: dayOver ? '食べる量が少なめです' : 'いまのところOKです',
+             main: `目標まで B ${fmtCount(tgt.min - net)}回` };
+  }
+  if (!isFinite(tgt.max)) return { kind: 'ok', badge: '目標に届きました', main: `B ${fmtCount(net)}回` };
+  if (net === tgt.max)    return { kind: 'just', badge: '目標ちょうどです', main: 'Bはここまで' };
+  return { kind: 'ok', badge: dayOver ? '食べ過ぎではありません' : 'いまのところOKです', main: `あと B ${fmtCount(tgt.max - net)}回まで` };
+}
+
+// Bを丸で数えて見せる：目標の数だけ丸を並べ、食べた分を塗る。目標を超えた分は赤い丸で足す
+function overeatPips(net, tgt) {
+  if (!tgt) return '';
+  const goal = isFinite(tgt.max) ? tgt.max : tgt.min;
+  const pip = (n, i) => n >= i + 1 ? 'full' : n > i ? 'half' : '';
+  let html = '';
+  for (let i = 0; i < goal; i++) html += `<span class="ov-pip ${pip(net, i)}"></span>`;
+  if (isFinite(tgt.max)) {
+    for (let i = goal; i < Math.min(Math.ceil(net), goal + 6); i++) {
+      html += `<span class="ov-pip over ${pip(net, i) === 'half' ? 'half' : ''}"></span>`;
+    }
+  }
+  return html;
+}
+
+// つぎにやること（いちばん効く1つだけ）。go＝ボタンの行き先（food / exercise / weight / settings）
 function charaAdvice(s) {
-  if (s.count === 0) return 'まだ今日の記録がありません。まずは食事を記録するところから始めましょう！';
+  if (s.count === 0) return { text: 'まずは食べたものを1枚、記録しましょう📷', go: 'food' };
   if (s.tooFewMeals) {
-    return `今日の記録はまだ${s.count}回分です。${MIN_MEALS_FOR_FULL_SCORE - 1}回以下の日は危機管鳥になります。${MIN_MEALS_FOR_FULL_SCORE}回以上記録すると通常の採点になります📷`;
+    return { text: `あと${MIN_MEALS_FOR_FULL_SCORE - s.count}回記録しましょう。1日${MIN_MEALS_FOR_FULL_SCORE}回になると危機管鳥から抜け出せます📷`, go: 'food' };
   }
-  if (s.bLocked) {
-    return 'タンパク質と野菜がまだ0%です。どちらかを1品足すと、Bカウントも加点されます🥩🥗';
-  }
-  if (s.bOver) {
-    return `Bカウントが目標を${fmtCount(s.net - s.bMax)}回オーバー。次の食事はA食材中心に、運動でも取り返しましょう🏃`;
-  }
+  if (s.bOver) return { text: '次の食事はA食材を中心に。運動でもBを減らせます🏃', go: 'exercise' };
+  if (!getGoalTarget(getProfile())) return { text: '性別と目標を入れると、食べ過ぎかどうかが分かります。', go: 'settings' };
+  if (s.bLocked) return { text: 'タンパク質か野菜を1品足しましょう🥩🥗', go: 'food' };
   const pLack = Math.max(0, s.pGoal - s.protein);
   const vLack = Math.max(0, VEG_TARGET_G - s.veg);
   const rPct = s.rPct == null ? 100 : s.rPct;
-  const n = s.rPct == null ? 3 : 4;   // 採点の項目数（記録の回数を含めて4つ）
-  if (pLack <= 0 && vLack <= 0 && rPct >= 100) return 'パーフェクト！この調子で1日をキープしましょう✨';
+  if (pLack <= 0 && vLack <= 0 && rPct >= 100) {
+    return getWeightLog()[currentDate()] == null
+      ? { text: 'パーフェクト！あとは体重を記録しましょう✨', go: 'weight' }
+      : { text: 'パーフェクト！この調子で続けましょう✨', go: null };
+  }
   // いちばん足りない項目を案内（記録の回数・タンパク質・野菜）
   if (rPct < 100 && rPct <= s.pPct && rPct <= s.vPct) {
-    return `記録は今日${s.count}回。間食や飲み物も漏れなく記録すると、最大＋${Math.round((100 - rPct) / n)}点です📷`;
+    return { text: '間食や飲み物も漏れなく記録すると、点数が上がります📷', go: 'food' };
   }
   if ((pLack / s.pGoal) >= (vLack / VEG_TARGET_G)) {
-    return `タンパク質があと約${Math.round(pLack)}g。鶏むね肉・卵・プロテインなどを足すと最大＋${Math.round((100 - s.pPct) / n)}点です🥩`;
+    return { text: `タンパク質があと約${Math.round(pLack)}g。鶏むね肉や卵を足しましょう🥩`, go: 'food' };
   }
-  return `野菜があと約${Math.round(vLack)}g。サラダや温野菜をもう1品足すと最大＋${Math.round((100 - s.vPct) / n)}点です🥗`;
+  return { text: `野菜があと約${Math.round(vLack)}g。サラダや温野菜を足しましょう🥗`, go: 'food' };
 }
+const CHARA_NEXT_LABEL = { food: '📷 食事を記録する', exercise: '🏃 運動を記録する', weight: '⚖️ 体重を記録する', settings: '⚙️ 目標を設定する' };
+let _charaNextGo = null;
+function onCharaNext() {
+  if (_charaNextGo === 'weight')   { openWeightRecord(); return; }
+  if (_charaNextGo === 'settings') { switchView('settings'); openProfileEdit(); return; }
+  if (!_charaNextGo) return;
+  switchView('main');
+  switchRecordSub(_charaNextGo);
+}
+
+// 体重の変化：端末にある最初の記録 → いちばん新しい記録（2回以上あるときだけ）
+function weightChange(log) {
+  const days = Object.keys(log).filter(d => parseFloat(log[d]) > 0).sort();
+  if (days.length < 2) return null;
+  const from = days[0], to = days[days.length - 1];
+  return { from, diff: Math.round((parseFloat(log[to]) - parseFloat(log[from])) * 10) / 10 };
+}
+function renderCharaWeight() {
+  const w = weightChange(getWeightLog());
+  document.getElementById('chara-weight').style.display = w ? '' : 'none';
+  if (!w) return;
+  const [y, m, d] = w.from.split('-').map(Number);
+  const year = String(y) === getTodayJST().slice(0, 4) ? '' : `${y}/`;
+  document.getElementById('chara-weight-from').textContent = `⚖️ ${year}${m}/${d}からの体重`;
+  const el = document.getElementById('chara-weight-diff');
+  el.textContent = `${w.diff < 0 ? '−' : w.diff > 0 ? '＋' : '±'}${Math.abs(w.diff).toFixed(1)}kg`;
+  const p = getProfile();
+  el.className = (w.diff < 0 && p && p.goal === 'cut') ? 'down' : '';
+}
+
+// 点数の理由と食い違わないセリフ（記録が足りない日・Bオーバーの日）。それ以外は CHARA_PATTERNS から
+const CHARA_LINES_FEW  = ['食べたもの、ぜんぶ教えて！！', '記録がまだ少ないよ！！次の一枚を！！', '間食も飲み物も記録して！！お願い！！'];
+const CHARA_LINES_OVER = ['Bが目標を超えたよ！！次は軽めに！！', '食べ過ぎ警報！！でも運動で取り返せる！！', '次の一食はお肉・お魚・野菜で！！'];
 
 // ── キャラの動くバージョン（公式イラストのパーツ分割）──
 // アップロードされた公式イラストそのものを使い、腕・しっぽ・耳・翼・瞳・足などを
@@ -3972,20 +4095,58 @@ async function ensureWeightForAnalysis(opts) {
 
 function renderChara() {
   const s = calcCharaScore();
+  const isToday = currentDate() === getTodayJST();
+  const [, mo, da] = currentDate().split('-').map(Number);
+  const day = isToday ? '今日' : `${mo}/${da}`;
+  const tgt = getGoalTarget(getProfile());
+
+  // ① 食べ過ぎかどうか
+  const v = overeatVerdict(s.net, s.count, tgt, goalDayIsOver());
+  if (s.count === 0 && anyItemLoading()) v.badge = '計算中です';
+  document.getElementById('ov-card').className = `chara-card ov-card ov-${v.kind}`;
+  document.getElementById('ov-title').textContent = `🍽️ ${day}は食べ過ぎ？`;
+  document.getElementById('ov-badge').textContent = v.badge;
+  document.getElementById('ov-main').textContent  = v.main;
+  document.getElementById('ov-pips').innerHTML    = overeatPips(s.net, tgt);
+  document.getElementById('ov-count').textContent = tgt ? `B ${fmtCount(s.net)}回 / 目標 ${tgt.label}` : '';
+
+  // ② つぎにやること
+  const adv = charaAdvice(s);
+  _charaNextGo = adv.go;
+  document.getElementById('chara-advice-text').textContent = adv.text;
+  const btn = document.getElementById('chara-next-btn');
+  btn.style.display = adv.go ? '' : 'none';
+  btn.textContent = CHARA_NEXT_LABEL[adv.go] || '';
+
+  // ③ 点数の内訳は「％」ではなく実際の量と目標で出す
+  document.getElementById('chara-score-title').textContent = `🏅 ${day}の点数`;
   document.getElementById('chara-score-num').textContent = s.score;
-  document.getElementById('chara-breakdown').innerHTML = `
-    <span class="chara-bd-chip">🍽️ Bカウント ${s.bPct}%</span>
-    <span class="chara-bd-chip">📝 記録 ${s.rPct == null ? 100 : s.rPct}%</span>
-    <span class="chara-bd-chip">🥩 タンパク質 ${s.pPct}%</span>
-    <span class="chara-bd-chip">🥗 野菜 ${s.vPct}%</span>`;
-  document.getElementById('chara-advice-text').textContent = charaAdvice(s);
+  const rPct = s.rPct == null ? 100 : s.rPct;
+  const row = (name, val, pct, bad) => `
+    <div><div class="cbd-head"><span>${name}</span><span>${val}${bad ? '' : pct >= 100 ? ' ✅' : ''}</span></div>
+      <div class="cbd-track"><div class="cbd-fill${bad ? ' bad' : pct >= 100 ? ' done' : ''}" style="width:${pct}%"></div></div></div>`;
+  // 体重維持・増量で下限に届くまでは ✅ を付けない（棒だけの話で、点数の計算は変えない）
+  const bBar = s.bOver ? 100 : (tgt && s.net < tgt.min) ? Math.min(s.bPct, Math.round(s.net / tgt.min * 100)) : s.bPct;
+  document.getElementById('chara-breakdown').innerHTML =
+    row('🍽️ Bカウント', `${fmtCount(s.net)}回${tgt ? ` / ${tgt.label}` : ''}`, bBar, s.bOver) +
+    row('📝 記録', `${s.count}回 / ${RECORD_TARGET_PER_DAY}回`, rPct) +
+    row('🥩 タンパク質', `${Math.round(s.protein)}g / ${s.pGoal}g`, s.pPct) +
+    row('🥗 野菜', `${Math.round(s.veg)}g / ${VEG_TARGET_G}g`, s.vPct);
+  // 内訳が良いのに点数が低い理由（上限がかかった日だけ）
+  const capped = Math.round((s.bPct + rPct + s.pPct + s.vPct) / 4) > s.score;
+  const cap = document.getElementById('chara-cap');
+  cap.style.display = capped ? '' : 'none';
+  cap.textContent = s.bOver ? `Bが目標を超えた日は${CHARA_KIKI_MAX_SCORE}点までです`
+                            : `記録が${MIN_MEALS_FOR_FULL_SCORE - 1}回以下の日は${CHARA_KIKI_MAX_SCORE}点までです`;
+  renderCharaWeight();
   updateWeightNudge();
 
   // 5点刻みでメッセージ帯を選び（0〜4点=p0 … 95〜100点=p19）、
   // ダンスは共通80種からランダムに1つ再生する
   const pat = CHARA_PATTERNS[Math.min(19, Math.floor(s.score / 5))];
   const type = CHARA_TYPES[pat.c];
-  const bubble = pat.m[Math.floor(Math.random() * pat.m.length)];
+  const lines = s.bOver ? CHARA_LINES_OVER : (s.count === 0 || s.tooFewMeals) ? CHARA_LINES_FEW : pat.m;
+  const bubble = lines[Math.floor(Math.random() * lines.length)];
   const anim = DANCE_CLASSES[Math.floor(Math.random() * DANCE_CLASSES.length)];
 
   const stage = document.getElementById('chara-stage');
@@ -4031,7 +4192,9 @@ function renderCharaCalendar() {
   const nextBtn = document.getElementById('chara-cal-next');
   if (nextBtn) nextBtn.disabled = (_charaCalOffset >= 0);   // 未来の月へは進めない
 
-  const log = getCharaLog();
+  const log = getCharaLog(), blog = getBCountLog();
+  const tgt = getGoalTarget(getProfile());
+  let recDays = 0, okDays = 0;
   const daysInMonth = new Date(y, m, 0).getDate();
   const firstDow = new Date(y, m - 1, 1).getDay();   // 0=日曜
 
@@ -4051,10 +4214,27 @@ function renderCharaCalendar() {
     if (!isFuture && score != null) {
       const type = charaTypeForScore(score);
       inner += `<img src="${type.img}" alt="${type.name}" title="${type.name}（${Math.round(score)}点）">`;
+      recDays++;
+      if (blog[dateStr] != null) {
+        const kind = calendarBKind(Number(blog[dateStr]), score, tgt);
+        if (kind === 'ok') okDays++;
+        inner += `<span class="chara-cal-b ${kind}">B${fmtCount(Number(blog[dateStr]))}</span>`;
+      }
     }
     html += `<div class="chara-cal-cell${isToday ? ' today' : ''}${isFuture ? ' future' : ''}">${inner}</div>`;
   }
   grid.innerHTML = html;
+  document.getElementById('chara-cal-sum').textContent =
+    `📝 記録した日 ${recDays}日` + (tgt ? `・目標どおり ${okDays}日` : '');
+}
+
+// カレンダーのBの色：'over'＝目標の上限を超えた／'ok'＝目標どおり／''＝判定しない。
+// 危機管鳥の点数なのにBが上限以内の日は、記録が足りない日なので「目標どおり」に数えない
+function calendarBKind(b, score, tgt) {
+  if (!tgt) return '';
+  if (b > tgt.max) return 'over';
+  if (b < tgt.min || score <= CHARA_KIKI_MAX_SCORE) return '';
+  return 'ok';
 }
 
 // キャラをタップ：最初の1回はキャラ紹介を表示し、以降は別のダンス＆セリフで踊り直す
