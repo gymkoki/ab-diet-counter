@@ -4901,7 +4901,7 @@ function renderStrip(mealId) {
 function renderResults(mealId) {
   const resEl = document.getElementById(`res-${mealId}`);
   if (!resEl) return;
-  // 番号は古い記録から順に「食事1」「食事2」…（IDは追加時刻ベースなのでID順＝時系列順）。
+  // 番号は古い記録から順に「1食目」「2食目」…（オーナー指示 2026-12-31。1件だけでも「1食目」。IDは追加時刻ベースなのでID順＝時系列順）。
   // 表示は最新の食事が一番上・古い食事が一番下（番号を振ってから並びを逆にする）。
   const done = state[mealId].items.filter(i => i.result).sort((a, b) => a.id - b.id);
   if (!done.length) { resEl.style.display='none'; resEl.innerHTML=''; updateDailyTotal(); return; }
@@ -4914,7 +4914,7 @@ function renderResults(mealId) {
     return `
     <div class="item-result-card">
       <div class="item-result-header">
-        <span>${m.emoji} ${m.label}${done.length > 1 ? ` ${idx+1}` : ''}</span>
+        <span style="white-space:nowrap">${m.emoji} ${idx + 1}食目</span>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end">
           <span class="ic-cnt">B ${fmtCount(item.result.total_b_count)}</span>
           ${pr > 0 ? `<span class="ic-macro ic-pro">タンパク質${pr}g</span>` : ''}
