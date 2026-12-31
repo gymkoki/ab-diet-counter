@@ -55,7 +55,7 @@
     .gm-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--primary); transition: width 0.3s ease; }
     /* 次の食事のひとこと（オーナー指示 2026-12-31：毎食のアドバイスの代わりに上へ2〜3行） */
     #next-meal-tip { display: flex; gap: 8px; align-items: flex-start; margin: 0 4px 8px; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-sm); text-align: left; }
-    #next-meal-tip[hidden] { display: none; }
+    #next-meal-tip[hidden], header.compact #next-meal-tip { display: none; }
     #next-meal-tip .nmt-icon { font-size: 16px; line-height: 1.6; flex: none; }
     #next-meal-tip ul { list-style: none; margin: 0; padding: 0; font-size: 14px; line-height: 1.6; color: #44403B; }
     .gm-tgt { order: 3; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: #6F6862; font-variant-numeric: tabular-nums; }
@@ -2925,7 +2925,12 @@ function nextMealTipLines(o) {
   // タンパク質・野菜が足りていて、Bも目標の範囲に入っていれば、ひとことだけ
   const bInRange = tgt && net >= tgt.min && (!isFinite(tgt.max) || net <= tgt.max);
   const nutrientShort = (pt && protein < pt.min) || veg < vegTarget;
-  if (!nutrientShort && (!tgt || bInRange)) {
+  // 目標が決まっていない（性別・目標・体重が未設定）ときは「達成」とは言わない（checkGoalsAchieved と同じ考え方）
+  if (!tgt || !pt) {
+    if (!lines.length) lines.push('設定で性別・目標・体重を入れると目安が出ます');
+    return lines.slice(0, 3);
+  }
+  if (!nutrientShort && bInRange) {
     const rest = tgt && isFinite(tgt.max) ? tgt.max - net : null;
     return [rest != null && rest > 0
       ? `目標達成！このあとはBあと${_fmtTip(rest)}回まで`
@@ -2934,7 +2939,13 @@ function nextMealTipLines(o) {
   if (!lines.length) lines.push('今日の目標はそろっています。この調子で！');
   return lines.slice(0, 3);
 }
+// 画面に戻ったとき・1分ごとに、今の時刻で作り直す（記録が変わらなくても「昼ごはん→夜ごはん」が進むように）
+function refreshNextMealTip() { if (window._nmtLast) renderNextMealTip.apply(null, window._nmtLast); }
+function _nmtOnVisible() { if (!document.hidden) refreshNextMealTip(); }
+document.addEventListener('visibilitychange', _nmtOnVisible);
+setInterval(refreshNextMealTip, 60000);
 function renderNextMealTip(net, protein, veg, recordCount) {
+  window._nmtLast = [net, protein, veg, recordCount];   // 時間帯が変わったら同じ合計で作り直す
   const el = document.getElementById('next-meal-tip');
   if (!el) return;
   const lines = _editingDate ? [] : nextMealTipLines({

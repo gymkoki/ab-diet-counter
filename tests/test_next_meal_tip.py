@@ -64,6 +64,19 @@ def test_no_target_still_gives_nutrient_tips():
     assert ls == ["タンパク質あと63g（肉・魚を多めに）"]
 
 
+def test_unset_targets_are_not_called_achieved():
+    no_pt, no_tgt = _lines([_c(pt=None, protein=0, net=7.5, veg=360, hour=19), _c(tgt=None, protein=80, veg=360)])
+    assert not any("達成" in t or "そろって" in t for t in no_pt + no_tgt)
+    assert no_pt == ["夜ごはんはBあと0.5回。主食は少なめに"]
+    assert no_tgt == ["設定で性別・目標・体重を入れると目安が出ます"]
+
+
+def test_tip_hidden_on_other_tabs_and_refreshed_by_time():
+    assert "header.compact #next-meal-tip { display: none; }" in HTML
+    assert "document.addEventListener('visibilitychange', _nmtOnVisible);" in HTML
+    assert "setInterval(refreshNextMealTip, 60000)" in HTML
+
+
 def test_per_meal_advice_is_not_shown():
     assert "esc(item.result.advice)" not in HTML
     assert 'id="next-meal-tip"' in HTML and "renderNextMealTip(net, proteinTotal, vegTotal" in HTML
