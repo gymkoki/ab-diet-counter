@@ -36,7 +36,8 @@ def test_records_weigh_the_same_as_b():
 
 def test_breakdown_shows_record_chip_and_advice():
     src = _html()
-    assert "📝 記録 ${s.rPct == null ? 100 : s.rPct}%" in src
+    # 2026-12-31 から内訳は％ではなく「2回 / 4回」の実際の量で出す
+    assert "row('📝 記録', `${s.count}回 / ${RECORD_TARGET_PER_DAY}回`, rPct)" in src
     assert "RECORD_TARGET_PER_DAY = 4" in src
     body = src[src.index("function charaAdvice"):src.index("function charaAdvice") + 2500]
     assert "間食や飲み物も漏れなく記録すると" in body
